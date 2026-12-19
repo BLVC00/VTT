@@ -1,0 +1,2706 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>VTT-Стол — Универсальное ядро</title>
+  <style>
+    :root {
+      --bg: #23201d;
+      --panel: #2c2823;
+      --panel-soft: #36312b;
+      --ink: #efe6d5;
+      --cream: #efe6d5;
+      --muted: #b3a794;
+      --mut: #b3a794;
+      --line: #52493d;
+      --brd: #756856;
+      --line-bright: #756856;
+      --mustard: #d9a75c;
+      --teal: #76a69e;
+      --coral: #d4836a;
+      --avocado: #8fa372;
+      --plum: #a389a6;
+      --danger: #c95b4b;
+      --shadow: 0 12px 32px rgba(0, 0, 0, 0.55);
+    }
+
+    * { box-sizing: border-box; user-select: none; -webkit-user-select: none; }
+    html, body {
+      margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden;
+      background: var(--bg); color: var(--ink);
+      font-family: "Trebuchet MS", "Segoe UI", system-ui, sans-serif;
+    }
+
+    input, textarea, select {
+      user-select: text; -webkit-user-select: text;
+      background: #1c1916; color: var(--ink);
+      border: 1.5px solid var(--line-bright); border-radius: 10px;
+      padding: 8px 10px; font-size: 13px; outline: none; width: 100%;
+    }
+    input:focus, textarea:focus, select:focus { border-color: var(--mustard); }
+
+    button {
+      cursor: pointer; font-family: inherit; font-weight: 700;
+      border-radius: 10px; border: 1.5px solid var(--line-bright);
+      background: var(--panel-soft); color: var(--ink);
+      padding: 7px 12px; font-size: 12.5px; transition: filter 0.15s, transform 0.08s;
+    }
+    button:hover { filter: brightness(1.08); }
+    button:active { transform: scale(0.98); }
+    button:disabled { opacity: 0.45; cursor: not-allowed; }
+
+    .btn-p { background: var(--mustard); color: #1c1a17; border-color: #ebd09e; }
+    .btn-t { background: var(--teal); color: #171d1c; border-color: #a9d1ca; }
+    .btn-c { background: var(--coral); color: #1f1715; border-color: #eab3a2; }
+    .btn-a { background: var(--avocado); color: #191d15; border-color: #b8c9a1; }
+    .btn-d { background: var(--danger); color: #fff6f2; border-color: #e88e80; }
+    .btn-s { background: var(--panel-soft); color: var(--ink); }
+
+    input[type="range"] {
+      -webkit-appearance: none; appearance: none; padding: 0; height: 6px;
+      background: #171512; border-radius: 99px; border: 1px solid var(--line-bright);
+    }
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none; width: 15px; height: 15px; border-radius: 50%;
+      background: var(--mustard); border: 2px solid #171512; cursor: pointer;
+    }
+
+    /* ЭКРАН АВТОРИЗАЦИИ */
+    #auth-screen {
+      position: fixed; inset: 0; z-index: 1000;
+      display: flex; align-items: center; justify-content: center; padding: 14px;
+      background: radial-gradient(circle at 30% 20%, #342f29 0%, #191714 100%);
+    }
+    .auth-card {
+      width: min(410px, 100%); background: var(--panel);
+      border: 2px solid var(--line-bright); border-radius: 20px;
+      padding: 18px; box-shadow: var(--shadow), inset 0 0 0 2px #171512;
+      display: flex; flex-direction: column; gap: 12px;
+      max-height: 94vh; overflow-y: auto;
+    }
+    .auth-head {
+      display: flex; align-items: center; justify-content: space-between;
+      border-bottom: 1.5px solid var(--line); padding-bottom: 8px;
+    }
+    .auth-head h1 {
+      margin: 0; font-size: 17px; letter-spacing: 0.5px; color: var(--mustard);
+      display: flex; align-items: center; gap: 8px;
+    }
+    .auth-tabs {
+      display: grid; grid-template-columns: 1fr 1fr; gap: 6px;
+      background: #191714; padding: 4px; border-radius: 12px; border: 1px solid var(--line);
+    }
+    .auth-tabs.single-mode { grid-template-columns: 1fr; }
+    .auth-tab {
+      background: transparent; border: none; color: var(--muted);
+      padding: 7px 10px; border-radius: 9px; font-size: 12.5px;
+    }
+    .auth-tab.active { background: var(--mustard); color: #1c1a17; }
+
+    .field { display: flex; flex-direction: column; gap: 4px; }
+    .field label { font-size: 11.5px; color: var(--muted); font-weight: 700; }
+    .row-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+    .inline-input { display: flex; gap: 6px; align-items: center; }
+    .inline-input input { flex: 1; }
+
+    .invite-pill {
+      background: #1f2b29; border: 1.5px solid var(--teal);
+      border-radius: 12px; padding: 10px 12px; font-size: 12.5px;
+      display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    }
+    .err-box {
+      display: none; background: rgba(201, 91, 75, 0.18);
+      border: 1.5px solid var(--danger); color: #ffd4cc;
+      padding: 8px 10px; border-radius: 10px; font-size: 12px;
+    }
+
+    .gm-rooms-box {
+      background: #1c1916; border: 1.5px solid var(--line);
+      border-radius: 12px; padding: 10px; display: flex; flex-direction: column; gap: 7px;
+    }
+    .gm-rooms-list {
+      display: flex; flex-direction: column; gap: 5px; max-height: 150px; overflow-y: auto;
+    }
+    .gm-room-row {
+      display: flex; align-items: center; justify-content: space-between; gap: 6px;
+      background: var(--panel-soft); border: 1px solid var(--line-bright);
+      border-radius: 9px; padding: 6px 8px; font-size: 12px;
+    }
+
+    /* РАБОЧЕЕ ПОЛЕ СТОЛА */
+    #app { display: none; position: fixed; inset: 0; }
+    #viewport {
+      position: absolute; inset: 0; overflow: hidden;
+      background: #171512; cursor: grab; touch-action: none;
+    }
+    #viewport.panning { cursor: grabbing !important; }
+    #viewport.crosshair { cursor: crosshair !important; }
+
+    #stage {
+      position: absolute; left: 0; top: 0; transform-origin: 0 0;
+      box-sizing: content-box;
+      background-color: #26231f;
+      border: 3px solid var(--mustard);
+      box-shadow: 0 0 0 2px #171512, 0 20px 60px rgba(0, 0, 0, 0.85);
+    }
+    #bg-layer {
+      position: absolute; inset: 0; width: 100%; height: 100%;
+      object-fit: fill; pointer-events: none; z-index: 1; display: none;
+    }
+    #plugin-layers { position: absolute; inset: 0; z-index: 2; pointer-events: none; }
+    #grid-cvs {
+      position: absolute; inset: 0; width: 100%; height: 100%;
+      pointer-events: none; z-index: 3;
+    }
+    #items-layer { position: absolute; inset: 0; z-index: 5; pointer-events: none; }
+    #fx-cvs {
+      position: absolute; inset: 0; width: 100%; height: 100%;
+      pointer-events: none; z-index: 9;
+    }
+
+    .stage-badge {
+      position: absolute; font-size: 10.5px; font-weight: 700; letter-spacing: 0.6px;
+      color: var(--mustard); background: rgba(23, 21, 18, 0.86);
+      padding: 2px 7px; border-radius: 6px; border: 1px solid var(--line-bright);
+      pointer-events: none; z-index: 10;
+    }
+    .stage-badge.tl { top: 8px; left: 8px; }
+    .stage-badge.br { bottom: 8px; right: 8px; }
+
+    /* ОБЪЕКТЫ НА СТОЛЕ */
+.vtt-item {
+  position: absolute; left: 0; top: 0; pointer-events: auto;
+  touch-action: none; will-change: transform;
+  transition: opacity 0.35s ease, filter 0.35s ease; /* <-- добавить эту строку */
+}
+
+    .vtt-item.sel { outline: 2.5px dashed var(--mustard); outline-offset: 3px; }
+    .vtt-item.gm-only { opacity: 0.62; }
+    .vtt-item.locked-art { cursor: inherit; }
+
+    .vtt-art-box { width: 100%; height: 100%; position: relative; }
+    .vtt-art-box img {
+      width: 100%; height: 100%; object-fit: fill; display: block;
+      pointer-events: none; border-radius: 4px;
+    }
+    .vtt-art-pin {
+      position: absolute; top: 6px; left: 6px;
+      background: rgba(23, 21, 18, 0.92); color: var(--mustard);
+      border: 1px solid var(--mustard); border-radius: 6px;
+      padding: 1px 6px; font-size: 10.5px; font-weight: 700;
+      display: none; pointer-events: none; z-index: 4;
+    }
+    .vtt-item.sel .vtt-art-pin { display: block; }
+
+    .vtt-tok-box {
+      width: 100%; height: 100%; border-radius: 50%;
+      border: 3px solid var(--mustard); background: #1c1916;
+      box-shadow: 0 6px 16px rgba(0, 0, 0, 0.65);
+      position: relative; display: flex; align-items: center; justify-content: center;
+    }
+    .vtt-tok-crop {
+      width: 100%; height: 100%; border-radius: 50%; overflow: hidden;
+      position: relative; pointer-events: none;
+    }
+    .vtt-tok-crop img {
+      position: absolute; left: 50%; top: 50%;
+      width: 100%; height: 100%; object-fit: cover;
+      transform-origin: center center; pointer-events: none;
+    }
+    .vtt-item-plugin-cvs {
+      position: absolute; inset: 0; width: 100%; height: 100%;
+      pointer-events: none; z-index: 4;
+    }
+    .vtt-item.is-tok .vtt-item-plugin-cvs { border-radius: 50%; }
+    .vtt-item.is-art .vtt-item-plugin-cvs { border-radius: 4px; }
+
+    .vtt-tok-lbl {
+      position: absolute; bottom: -21px; left: 50%; transform: translateX(-50%);
+      background: rgba(23, 21, 18, 0.92); color: var(--ink);
+      border: 1px solid var(--line-bright); border-radius: 8px;
+      padding: 1px 7px; font-size: 11px; font-weight: 700; white-space: nowrap;
+      pointer-events: none; z-index: 5;
+    }
+    .vtt-resize {
+      position: absolute; right: -8px; bottom: -8px; width: 17px; height: 17px;
+      border-radius: 50%; background: var(--mustard); border: 2px solid #171512;
+      cursor: nwse-resize; display: none; z-index: 6;
+      box-shadow: 0 2px 6px rgba(0, 0, 0, 0.7);
+    }
+    .vtt-item.sel .vtt-resize { display: block; }
+
+    /* ВЕРХНЕЕ КАПСУЛЬНОЕ МЕНЮ + БАБЛ-ХАМЕЛЕОН */
+    #menu-dock {
+      position: fixed; top: 14px; left: 14px; z-index: 800;
+      display: flex; align-items: flex-start; gap: 10px;
+      pointer-events: none;
+    }
+    .v-capsule {
+      pointer-events: auto;
+      background: rgba(44, 40, 35, 0.96);
+      border: 2px solid var(--line-bright);
+      border-radius: 999px; padding: 6px;
+      display: flex; flex-direction: column; align-items: center; gap: 6px;
+      box-shadow: var(--shadow), inset 0 0 0 2px #171512;
+    }
+    .v-capsule.collapsed .v-slot-btn { display: none; }
+
+    .cap-circle {
+      width: 38px; height: 38px; border-radius: 50%; padding: 0;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 16px; background: var(--panel-soft);
+      border: 1.5px solid var(--line-bright); color: var(--ink);
+      flex-shrink: 0;
+    }
+    .cap-circle.active {
+      background: var(--mustard); color: #1c1a17; border-color: #fff2d6;
+    }
+    .cap-mini {
+      width: 32px; height: 26px; border-radius: 999px; padding: 0;
+      font-size: 12px; background: #1c1916; color: var(--muted);
+    }
+
+    #top-right-col, #h-capsules-col {
+      display: flex; flex-direction: column; align-items: flex-start; gap: 8px;
+      pointer-events: none;
+    }
+    .h-capsule {
+      pointer-events: auto;
+      background: rgba(44, 40, 35, 0.96);
+      border: 2px solid var(--teal);
+      border-radius: 999px; padding: 6px 8px;
+      display: flex; align-items: center; gap: 6px; flex-wrap: wrap;
+      box-shadow: var(--shadow), inset 0 0 0 2px #171512;
+      max-width: calc(100vw - 135px);
+    }
+    .h-capsule.hidden { display: none !important; }
+
+    .sub-card {
+      pointer-events: auto;
+      display: none; width: min(320px, calc(100vw - 85px));
+      background: rgba(44, 40, 35, 0.97);
+      border: 2px solid var(--line-bright); border-radius: 18px;
+      padding: 12px; box-shadow: var(--shadow), inset 0 0 0 2px #171512;
+      flex-direction: column; gap: 9px;
+      max-height: calc(100vh - 90px); overflow-y: auto;
+    }
+    .sub-card.open { display: flex; }
+
+    .bbl-hdr {
+      display: flex; align-items: center; justify-content: space-between;
+      border-bottom: 1px solid var(--line); padding-bottom: 6px; font-size: 13px;
+    }
+    .bbl-sec {
+      display: flex; flex-direction: column; gap: 6px;
+      background: #23201d; border: 1px solid var(--line);
+      border-radius: 12px; padding: 8px;
+    }
+    .bbl-lbl { font-size: 11px; font-weight: 700; color: var(--muted); }
+    .chk-row {
+      display: flex; align-items: center; gap: 7px; font-size: 12px; cursor: pointer;
+    }
+    .chk-row input { width: auto; }
+    .swatch {
+      width: 22px; height: 22px; border-radius: 50%; padding: 0;
+      border: 1.5px solid var(--line-bright);
+    }
+    .swatch.on { border: 2px solid #fff; transform: scale(1.1); }
+
+    .user-chip {
+      display: flex; align-items: center; justify-content: space-between;
+      background: var(--panel-soft); border: 1px solid var(--line);
+      border-radius: 8px; padding: 5px 8px; font-size: 12px;
+    }
+
+    /* КОНТЕКСТНОЕ МЕНЮ И МОДАЛКИ */
+    #ctx-menu {
+      position: fixed; z-index: 950; display: none; min-width: 195px;
+      background: var(--panel); border: 2px solid var(--mustard);
+      border-radius: 14px; padding: 6px; box-shadow: var(--shadow);
+      flex-direction: column; gap: 4px;
+    }
+    .ctx-btn {
+      width: 100%; text-align: left; background: transparent; border: none;
+      padding: 7px 10px; border-radius: 8px; font-size: 12.5px;
+    }
+    .ctx-btn:hover { background: var(--panel-soft); }
+    .ctx-btn.danger { color: #ff9c8e; }
+
+    .modal-overlay {
+      position: fixed; inset: 0; z-index: 980; display: none;
+      align-items: center; justify-content: center; padding: 14px;
+      background: rgba(12, 11, 9, 0.78);
+    }
+    .modal-box {
+      width: min(370px, 100%); background: var(--panel);
+      border: 2px solid var(--mustard); border-radius: 18px;
+      padding: 15px; box-shadow: var(--shadow);
+      display: flex; flex-direction: column; gap: 10px;
+    }
+    .tok-preview-ring {
+      width: 128px; height: 128px; border-radius: 50%; margin: 2px auto;
+      border: 3px solid var(--mustard); background: #171512;
+      overflow: hidden; position: relative; cursor: grab; touch-action: none;
+    }
+    .tok-preview-ring:active { cursor: grabbing; }
+    .tok-preview-ring img {
+      position: absolute; left: 50%; top: 50%;
+      width: 100%; height: 100%; object-fit: cover;
+      transform-origin: center center; pointer-events: none;
+    }
+    .art-preview-box {
+      width: 100%; height: 140px; border-radius: 12px;
+      border: 2px solid var(--line-bright); background: #171512;
+      display: flex; align-items: center; justify-content: center; overflow: hidden;
+    }
+    .art-preview-box img {
+      max-width: 100%; max-height: 100%; object-fit: contain; pointer-events: none;
+    }
+  </style>
+</head>
+<body>
+
+  <!-- ЭКРАН АВТОРИЗАЦИИ / СОЗДАНИЯ КОМНАТЫ -->
+  <div id="auth-screen">
+    <div class="auth-card">
+      <div class="auth-head">
+        <h1>🎲 VTT-СТОЛ</h1>
+        <span id="auth-mode-badge" style="font-size:11px;color:var(--muted);font-weight:700">ВХОД</span>
+      </div>
+
+      <div class="auth-tabs" id="auth-tabs">
+        <button type="button" class="auth-tab active" id="tab-player">🎲 Войти как игрок</button>
+        <button type="button" class="auth-tab" id="tab-gm">👑 Создать / ГМ</button>
+      </div>
+
+      <div class="err-box" id="auth-err"></div>
+
+      <!-- ФОРМА ИГРОКА -->
+      <div id="pane-player" style="display:flex;flex-direction:column;gap:10px">
+        <div id="invite-card" class="invite-pill" style="display:none">
+          <div>
+            <div style="font-size:11px;color:var(--teal);font-weight:700">ПРИГЛАШЕНИЕ В КОМНАТУ</div>
+            <b id="invite-room-title" style="font-size:14px">Комната</b>
+          </div>
+          <button type="button" class="btn-s" id="btn-find-other" style="padding:5px 8px;font-size:11px">🔑 Другой ключ</button>
+        </div>
+
+        <div class="field" id="player-key-field">
+          <label>Ключ авторизации комнаты</label>
+          <div class="inline-input">
+            <input type="text" id="in-join-key" placeholder="Вставьте ключ от ГМ-а...">
+            <button type="button" class="btn-s" id="btn-paste-key" style="padding:8px 10px" title="Вставить из буфера">📋</button>
+          </div>
+        </div>
+
+        <div class="field">
+          <label>Ваш никнейм</label>
+          <input type="text" id="in-player-nick" maxlength="24" placeholder="Например: Странник">
+        </div>
+
+        <div class="field" id="player-pass-field">
+          <label>Пароль комнаты (если установлен)</label>
+          <input type="password" id="in-player-pass" placeholder="Необязательно">
+        </div>
+
+        <button type="button" class="btn-t" id="btn-join-room" style="padding:10px;font-size:13.5px">🚪 Войти за стол</button>
+      </div>
+
+      <!-- ФОРМА ГМ -->
+      <div id="pane-gm" style="display:none;flex-direction:column;gap:10px">
+        <div class="row-2">
+          <div class="field">
+            <label>Ник ГМ-а</label>
+            <input type="text" id="in-gm-nick" maxlength="24" value="Мастер">
+          </div>
+          <div class="field">
+            <label>Название комнаты</label>
+            <input type="text" id="in-room-name" maxlength="32" value="Таверна">
+          </div>
+        </div>
+
+        <div class="row-2">
+          <div class="field">
+            <label>Пароль (необязательно)</label>
+            <input type="password" id="in-room-pass" placeholder="Без пароля">
+          </div>
+          <div class="field">
+            <label>Лимит участников</label>
+            <input type="number" id="in-room-max" min="2" max="30" value="8">
+          </div>
+        </div>
+
+        <div class="field">
+          <label>Ключ сервера</label>
+          <input type="text" id="in-fb-cfg" autocomplete="off">
+        </div>
+
+        <button type="button" class="btn-p" id="btn-create-room" style="padding:10px;font-size:13.5px">✨ Создать комнату</button>
+
+        <div class="gm-rooms-box">
+          <div style="display:flex;align-items:center;justify-content:space-between">
+            <span class="bbl-lbl">Комнаты на сервере</span>
+            <button type="button" class="btn-s" id="btn-refresh-rooms" style="padding:3px 8px;font-size:11px">🔄 Обновить</button>
+          </div>
+          <div class="inline-input">
+            <input type="text" id="in-find-old-code" placeholder="Код старой комнаты..." style="padding:5px 8px;font-size:12px">
+            <button type="button" class="btn-s" id="btn-add-old-room" style="padding:5px 8px;font-size:11px">+ Найти</button>
+          </div>
+          <div class="gm-rooms-list" id="gm-rooms-list">
+            <div style="font-size:11.5px;color:var(--muted)">Нажмите «Обновить» для загрузки списка.</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- РАБОЧИЙ СТОЛ -->
+  <div id="app">
+    <div id="viewport">
+      <div id="stage">
+        <img id="bg-layer" alt="">
+        <div id="plugin-layers"></div>
+        <canvas id="grid-cvs"></canvas>
+        <div id="items-layer"></div>
+        <canvas id="fx-cvs"></canvas>
+        <div class="stage-badge tl">┏ [0, 0]</div>
+        <div class="stage-badge br" id="stage-size-badge">2400×1600 ┛</div>
+      </div>
+    </div>
+
+    <!-- ВЕРХНЕЕ КАПСУЛЬНОЕ МЕНЮ + БАБЛ-ХАМЕЛЕОН -->
+    <div id="menu-dock">
+      <div class="v-capsule" id="v-capsule">
+        <button type="button" class="cap-circle v-slot-btn active" data-slot="room" title="Комната и участники">👥</button>
+        <button type="button" class="cap-circle v-slot-btn" data-slot="tools" title="Инструменты стола">🧭</button>
+        <button type="button" class="cap-circle v-slot-btn" data-slot="objects" title="Добавить токены и арты">➕</button>
+        <button type="button" class="cap-circle v-slot-btn" data-slot="scenes" title="Сцены, фон и сетка">🗺️</button>
+        <button type="button" class="cap-mini" id="btn-v-collapse" title="Свернуть панель">^</button>
+      </div>
+
+      <div id="top-right-col">
+        <div id="h-capsules-col">
+          <!-- БАБЛ-ХАМЕЛЕОН -->
+          <div class="h-capsule" id="chameleon-bar"></div>
+        </div>
+
+        <!-- КАРТОЧКА: КОМНАТА И УЧАСТНИКИ -->
+        <div class="sub-card" id="card-room">
+          <div class="bbl-hdr"><b id="lbl-room-name">Комната</b><button type="button" class="sub-x" style="padding:2px 7px;font-size:11px">✕</button></div>
+          <div class="bbl-sec" id="gm-invite-sec" style="display:none">
+            <div class="bbl-lbl">Приглашение для игроков</div>
+            <div style="display:flex;gap:6px">
+              <button type="button" class="btn-t" id="btn-copy-key" style="flex:1;padding:6px;font-size:11.5px">🔑 Ключ комнаты</button>
+              <button type="button" class="btn-p" id="btn-copy-link" style="flex:1;padding:6px;font-size:11.5px">🔗 Ссылка</button>
+            </div>
+          </div>
+          <div class="bbl-sec">
+            <div class="bbl-lbl">Участники (<span id="lbl-users-count">1</span>)</div>
+            <div id="users-list" style="display:flex;flex-direction:column;gap:4px"></div>
+          </div>
+          <div class="bbl-sec" id="plugins-status-sec">
+            <div class="bbl-lbl">Подключённые модули</div>
+            <div id="plugins-status-list" style="font-size:11.5px;color:var(--muted)">Ожидание модулей...</div>
+          </div>
+          <div style="display:flex;gap:6px">
+            <button type="button" class="btn-s" id="btn-leave-room" style="flex:1;padding:6px;font-size:11.5px">🚪 Выйти</button>
+            <button type="button" class="btn-d" id="btn-delete-cur-room" style="display:none;padding:6px 9px;font-size:11.5px">🗑 Удалить</button>
+          </div>
+        </div>
+
+        <!-- КАРТОЧКА: ДОБАВИТЬ ОБЪЕКТЫ -->
+        <div class="sub-card" id="card-objects">
+          <div class="bbl-hdr"><b>➕ Объекты на стол</b><button type="button" class="sub-x" style="padding:2px 7px;font-size:11px">✕</button></div>
+          <div class="bbl-sec">
+            <button type="button" class="btn-p" id="btn-add-tok">🎭 Добавить токен</button>
+            <button type="button" class="btn-t" id="btn-add-art">🖼️ Добавить арт / фрагмент</button>
+            <button type="button" class="btn-c" id="btn-add-gmtok" style="display:none">🕵️ Скрытый ГМ-токен</button>
+          </div>
+        </div>
+
+        <!-- КАРТОЧКА: УПРАВЛЕНИЕ СТОЛОМ И СЦЕНОЙ -->
+        <div class="sub-card" id="card-scenes">
+          <div class="bbl-hdr"><b>🗺️ Управление столом и сценой</b><button type="button" class="sub-x" style="padding:2px 7px;font-size:11px">✕</button></div>
+
+          <div class="bbl-sec">
+            <div class="bbl-lbl">Активная сцена</div>
+            <select id="sel-scene"></select>
+            <div id="gm-scene-actions" style="display:none;flex-direction:column;gap:6px">
+              <div style="display:flex;gap:6px">
+                <input type="text" id="in-scene-rename" placeholder="Название сцены..." style="padding:5px 8px;font-size:12px">
+                <button type="button" class="btn-s" id="btn-rename-scene" style="padding:5px 9px;font-size:11.5px">💾</button>
+              </div>
+              <div style="display:flex;gap:6px">
+                <button type="button" class="btn-a" id="btn-new-scene" style="flex:1;padding:6px;font-size:11.5px">+ Новая сцена</button>
+                <button type="button" class="btn-d" id="btn-del-scene" style="padding:6px 9px;font-size:11.5px">🗑</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="bbl-sec" id="gm-bg-sec" style="display:none">
+            <div class="bbl-lbl">Фон / Карта стола</div>
+            <div style="display:flex;gap:6px">
+              <button type="button" class="btn-p" id="btn-upload-bg" style="flex:1;padding:6px;font-size:11.5px">🖼️ Загрузить карту</button>
+              <button type="button" class="btn-d" id="btn-clear-bg" style="padding:6px 9px;font-size:11.5px" title="Убрать фон">✕</button>
+            </div>
+            <div class="row-2">
+              <label style="font-size:11px;color:var(--muted)">Ширина (px)<input type="number" id="in-sc-w" min="600" max="6000" step="100" value="2400"></label>
+              <label style="font-size:11px;color:var(--muted)">Высота (px)<input type="number" id="in-sc-h" min="600" max="6000" step="100" value="1600"></label>
+            </div>
+            <div style="display:flex;align-items:center;justify-content:space-between;font-size:12px">
+              <span style="color:var(--muted)">Цвет подложки:</span>
+              <input type="color" id="in-sc-bgcol" value="#26231f" style="width:44px;height:26px;padding:1px">
+            </div>
+            <button type="button" class="btn-s" id="btn-apply-size" style="padding:6px;font-size:11.5px">Применить размеры</button>
+          </div>
+
+          <div class="bbl-sec">
+            <div class="bbl-lbl">Сетка</div>
+<select id="sel-grid-type" style="padding:5px 8px;font-size:12px">
+  <option value="square">Квадратные клетки</option>
+  <option value="hex">Гексы (шестиугольники)</option>
+</select>
+
+            <label style="display:grid;gap:3px;font-size:12px;color:var(--muted)">
+              <span>Шаг клетки: <b id="lbl-grid-sz" style="color:var(--ink)">60 px</b></span>
+              <input type="range" id="rng-grid-sz" min="25" max="160" step="5" value="60">
+            </label>
+            <label style="display:grid;gap:3px;font-size:12px;color:var(--muted)">
+              <span>Прозрачность сетки: <b id="lbl-grid-op" style="color:var(--ink)">25%</b></span>
+              <input type="range" id="rng-grid-op" min="0" max="90" value="25">
+            </label>
+            <label class="chk-row"><input type="checkbox" id="chk-snap" checked> Прилипание токенов к сетке</label>
+          </div>
+
+          <div class="bbl-sec" id="gm-bulk-sec" style="display:none">
+            <div class="bbl-lbl">Действия со столом</div>
+            <div style="display:flex;gap:6px">
+              <button type="button" class="btn-s" id="btn-lock-all-arts" style="flex:1;padding:6px;font-size:11px">📌 Закрепить все арты</button>
+              <button type="button" class="btn-d" id="btn-clear-items" style="padding:6px 8px;font-size:11px">🧹 Очистить</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- КОНТЕКСТНОЕ МЕНЮ -->
+    <div id="ctx-menu"></div>
+
+    <!-- МОДАЛЬНОЕ ОКНО НАСТРОЙКИ ТОКЕНА -->
+    <div class="modal-overlay" id="modal-bg">
+      <div class="modal-box">
+        <div class="bbl-hdr"><b>🎭 Настройка токена</b><button type="button" id="btn-modal-x" style="padding:2px 7px;font-size:11px">✕</button></div>
+        <div class="tok-preview-ring" id="tok-prev-ring" title="Перетаскивайте мышью и крутите колесо для масштаба">
+          <img id="tok-prev-img" alt="">
+        </div>
+        <div style="text-align:center;font-size:11px;color:var(--muted)">Тяните картинку мышью для сдвига • Колёсико — масштаб</div>
+        <div class="field">
+          <label>Имя токена</label>
+          <input type="text" id="in-tok-name" maxlength="28">
+        </div>
+        <label style="display:grid;gap:3px;font-size:12px;color:var(--muted)">
+          <span>Масштаб портрета: <b id="lbl-tok-zoom" style="color:var(--ink)">100%</b></span>
+          <input type="range" id="rng-tok-zoom" min="50" max="320" value="100">
+        </label>
+        <div style="display:flex;gap:6px">
+          <button type="button" class="btn-s" id="btn-tok-reset" style="padding:6px 10px;font-size:11.5px">Сброс</button>
+          <button type="button" class="btn-s" id="btn-tok-img" style="flex:1;padding:6px;font-size:11.5px">🖼️ Сменить фото</button>
+          <button type="button" class="btn-p" id="btn-tok-save" style="flex:1;padding:6px;font-size:11.5px">Сохранить</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- МОДАЛЬНОЕ ОКНО НАСТРОЙКИ АРТА -->
+    <div class="modal-overlay" id="art-modal-bg">
+      <div class="modal-box">
+        <div class="bbl-hdr"><b>🖼️ Настройка арта</b><button type="button" id="btn-art-modal-x" style="padding:2px 7px;font-size:11px">✕</button></div>
+        <div class="art-preview-box">
+          <img id="art-prev-img" alt="">
+        </div>
+        <div class="field">
+          <label>Название арта</label>
+          <input type="text" id="in-art-name" maxlength="32">
+        </div>
+        <div class="row-2">
+          <div class="field">
+            <label>Ширина (px)</label>
+            <input type="number" id="in-art-w" min="28" max="4000" step="10">
+          </div>
+          <div class="field">
+            <label>Высота (px)</label>
+            <input type="number" id="in-art-h" min="28" max="4000" step="10">
+          </div>
+        </div>
+        <label class="chk-row" id="art-lock-row">
+          <input type="checkbox" id="chk-art-locked"> 📌 Закрепить арт на столе (запретить сдвиг)
+        </label>
+        <div style="display:flex;gap:6px">
+          <button type="button" class="btn-s" id="btn-art-prop" style="padding:6px 9px;font-size:11.5px" title="Подогнать высоту по пропорциям">📐 Пропорции</button>
+          <button type="button" class="btn-s" id="btn-art-img" style="flex:1;padding:6px;font-size:11.5px">🖼️ Заменить арт</button>
+          <button type="button" class="btn-p" id="btn-art-save" style="flex:1;padding:6px;font-size:11.5px">Сохранить</button>
+        </div>
+      </div>
+    </div>
+
+    <input type="file" id="file-picker" accept="image/*" style="display:none">
+  </div>
+
+  <script>
+    (function () {
+      "use strict";
+
+      const K_CFG = "vtt60_fb_cfg";
+      const K_NICK = "vtt60_last_nick";
+      const K_KNOWN = "vtt60_gm_known_rooms";
+      const K_INV_LOCK = "vtt60_invited_lock";
+      const K_INV_PAYLOAD = "vtt60_invited_payload";
+
+      const $ = function (id) { return document.getElementById(id); };
+      const uid = function (p) { return (p || "id_") + Math.random().toString(36).slice(2, 9); };
+
+      let fb = null;
+      let db = null;
+      let myUid = localStorage.getItem("vtt60_uid") || uid("u_");
+      localStorage.setItem("vtt60_uid", myUid);
+
+      let session = {
+        active: false,
+        role: "player",
+        roomCode: "",
+        nick: "Игрок",
+        fbCfg: null
+      };
+
+      let roomState = {
+        meta: { name: "Комната", passHash: "", maxPlayers: 8, activeScene: "sc_1", bgColor: "#26231f" },
+        scenes: { sc_1: { id: "sc_1", name: "Основной стол", w: 2400, h: 1600, grid: 60, gridOp: 0.25, bg: "" } },
+        items: {},
+        live: {},
+        users: {},
+        plugins: {}
+      };
+
+      let pan = { x: 80, y: 80 };
+      let zoom = 0.65;
+      let baseTool = "select"; // select | ruler
+      let activeSlot = "room";
+      let hCollapsed = false;
+      let selectedId = null;
+
+      let isPanning = false;
+      let panStart = { x: 0, y: 0 };
+      let dragItem = null;
+      let resizeItem = null;
+      let rulerState = null;
+      let pingFx = null;
+      let fxRaf = 0;
+
+      // РЕЕСТР МОДУЛЕЙ И СОБЫТИЙ
+      const plugins = {};
+      const pluginErrors = {};
+      const eventBus = {};
+      let activePluginId = null;
+      let activePluginTool = null;
+
+      function emitEvent(evName, payload) {
+        const list = eventBus[evName];
+        if (!list) return;
+        list.forEach(function (fn) {
+          try { fn(payload); } catch (e) { console.error("VTT Event error [" + evName + "]:", e); }
+        });
+      }
+
+      function onEvent(evName, fn) {
+        if (!eventBus[evName]) eventBus[evName] = [];
+        eventBus[evName].push(fn);
+        return function () {
+          eventBus[evName] = eventBus[evName].filter(function (f) { return f !== fn; });
+        };
+      }
+
+      function safePluginCall(pl, hookName, arg) {
+        if (!pl || typeof pl[hookName] !== "function") return;
+        try {
+          pl[hookName](arg);
+        } catch (err) {
+          pluginErrors[pl.id] = err.message || String(err);
+          console.error("Ошибка в модуле [" + pl.id + "." + hookName + "]:", err);
+          updatePluginsStatusList();
+        }
+      }
+
+      function showAuthErr(msg) {
+        const box = $("auth-err");
+        if (!box) return;
+        if (!msg) {
+          box.style.display = "none";
+          box.textContent = "";
+        } else {
+          box.style.display = "block";
+          box.textContent = msg;
+        }
+      }
+
+      async function sha256(str) {
+        if (!str) return "";
+        const buf = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(str));
+        return Array.from(new Uint8Array(buf)).map(function (b) { return b.toString(16).padStart(2, "0"); }).join("");
+      }
+
+      function b64Encode(obj) {
+        return btoa(unescape(encodeURIComponent(JSON.stringify(obj))));
+      }
+
+      function b64Decode(str) {
+        try {
+          return JSON.parse(decodeURIComponent(escape(atob(str.trim()))));
+        } catch (e) {
+          return null;
+        }
+      }
+
+      function parseFirebaseConfig(raw) {
+        let s = String(raw || "").trim();
+        if (!s) return null;
+        const m = s.match(/\{[\s\S]*\}/);
+        if (m) s = m[0];
+        try {
+          return JSON.parse(s);
+        } catch (e) {
+          try {
+            const fixed = s
+              .replace(/([{,]\s*)([a-zA-Z0-9_]+)\s*:/g, '$1"$2":')
+              .replace(/'/g, '"')
+              .replace(/,\s*}/g, "}");
+            return JSON.parse(fixed);
+          } catch (e2) {
+            return null;
+          }
+        }
+      }
+
+      async function initFirebase(cfg) {
+        if (!cfg || !cfg.apiKey || !cfg.databaseURL) {
+          throw new Error("Некорректный ключ сервера");
+        }
+        if (!fb) {
+          const base = ["https://www", "gstatic", "com/firebasejs/10.12.2"].join(".");
+          const appMod = await import(base + "/firebase-app.js");
+          const dbMod = await import(base + "/firebase-database.js");
+          fb = Object.assign({}, appMod, dbMod);
+        }
+        const appName = "vtt_" + (cfg.projectId || "app");
+        let appInst = fb.getApps().find(function (a) { return a.name === appName; });
+        if (!appInst) appInst = fb.initializeApp(cfg, appName);
+        db = fb.getDatabase(appInst);
+        return db;
+      }
+
+      function compressImage(file, maxSide, quality) {
+        return new Promise(function (resolve, reject) {
+          const reader = new FileReader();
+          reader.onerror = reject;
+          reader.onload = function () {
+            const img = new Image();
+            img.onerror = reject;
+            img.onload = function () {
+              let w = img.width, h = img.height;
+              if (w > maxSide || h > maxSide) {
+                const k = maxSide / Math.max(w, h);
+                w = Math.round(w * k);
+                h = Math.round(h * k);
+              }
+              const c = document.createElement("canvas");
+              c.width = w;
+              c.height = h;
+              const ctx = c.getContext("2d");
+              ctx.drawImage(img, 0, 0, w, h);
+              const dataUrl = c.toDataURL("image/webp", quality);
+              resolve({ dataUrl: dataUrl, w: w, h: h });
+            };
+            img.src = reader.result;
+          };
+          reader.readAsDataURL(file);
+        });
+      }
+
+      function pickImageFile(maxSide, quality, cb) {
+        const inp = $("file-picker");
+        inp.value = "";
+        inp.onchange = async function () {
+          const f = inp.files && inp.files[0];
+          if (!f) return;
+          try {
+            const res = await compressImage(f, maxSide || 1600, quality || 0.85);
+            cb(res);
+          } catch (e) {
+            alert("Не удалось обработать изображение.");
+          }
+        };
+        inp.click();
+      }
+
+      // АВТОРИЗАЦИЯ И РЕЖИМ ПРИГЛАШЕНИЯ
+      let invitedPayload = null;
+
+      function setupAuth() {
+        const params = new URLSearchParams(location.search);
+        if (params.get("normal") === "1") {
+          localStorage.removeItem(K_INV_LOCK);
+          localStorage.removeItem(K_INV_PAYLOAD);
+        }
+
+        const joinParam = params.get("join");
+        if (joinParam) {
+          const decoded = b64Decode(joinParam);
+          if (decoded && decoded.c && decoded.f) {
+            localStorage.setItem(K_INV_LOCK, "1");
+            localStorage.setItem(K_INV_PAYLOAD, joinParam);
+          }
+        }
+
+        const isInvited = localStorage.getItem(K_INV_LOCK) === "1";
+        const savedInvite = localStorage.getItem(K_INV_PAYLOAD);
+        if (isInvited && savedInvite) {
+          invitedPayload = b64Decode(savedInvite);
+        }
+
+        $("in-player-nick").value = localStorage.getItem(K_NICK) || "";
+        $("in-fb-cfg").value = localStorage.getItem(K_CFG) || "";
+
+        if (isInvited) {
+          $("tab-gm").style.display = "none";
+          $("auth-tabs").classList.add("single-mode");
+          $("auth-mode-badge").textContent = "ПРИГЛАШЕНИЕ";
+          switchAuthTab("player");
+
+          if (invitedPayload) {
+            $("invite-card").style.display = "flex";
+            $("invite-room-title").textContent = invitedPayload.n || invitedPayload.c;
+            $("player-key-field").style.display = "none";
+            $("player-pass-field").style.display = invitedPayload.p ? "flex" : "none";
+          }
+        } else {
+          switchAuthTab("player");
+        }
+
+        $("tab-player").onclick = function () { switchAuthTab("player"); };
+        $("tab-gm").onclick = function () {
+          if (localStorage.getItem(K_INV_LOCK) === "1") return;
+          switchAuthTab("gm");
+          loadGmRooms();
+        };
+
+        $("btn-find-other").onclick = function () {
+          invitedPayload = null;
+          $("invite-card").style.display = "none";
+          $("player-key-field").style.display = "flex";
+          $("player-pass-field").style.display = "flex";
+          $("in-join-key").value = "";
+        };
+
+        $("btn-paste-key").onclick = async function () {
+          try {
+            const txt = await navigator.clipboard.readText();
+            if (txt) $("in-join-key").value = txt.trim();
+          } catch (e) {}
+        };
+
+        $("btn-join-room").onclick = joinRoomAction;
+        $("btn-create-room").onclick = createRoomAction;
+        $("btn-refresh-rooms").onclick = loadGmRooms;
+        $("btn-add-old-room").onclick = function () {
+          const code = $("in-find-old-code").value.trim();
+          if (!code) return;
+          addKnownRoom(code);
+          $("in-find-old-code").value = "";
+          loadGmRooms();
+        };
+      }
+
+      function switchAuthTab(mode) {
+        showAuthErr("");
+        const isGm = mode === "gm";
+        $("tab-player").classList.toggle("active", !isGm);
+        $("tab-gm").classList.toggle("active", isGm);
+        $("pane-player").style.display = isGm ? "none" : "flex";
+        $("pane-gm").style.display = isGm ? "flex" : "none";
+      }
+
+      function getKnownRooms() {
+        try {
+          const arr = JSON.parse(localStorage.getItem(K_KNOWN) || "[]");
+          return Array.isArray(arr) ? arr : [];
+        } catch (e) {
+          return [];
+        }
+      }
+
+      function addKnownRoom(code) {
+        if (!code) return;
+        const set = new Set(getKnownRooms());
+        set.add(code);
+        localStorage.setItem(K_KNOWN, JSON.stringify(Array.from(set)));
+      }
+
+      function removeKnownRoom(code) {
+        const arr = getKnownRooms().filter(function (c) { return c !== code; });
+        localStorage.setItem(K_KNOWN, JSON.stringify(arr));
+      }
+
+      async function loadGmRooms() {
+        const listEl = $("gm-rooms-list");
+        const cfg = parseFirebaseConfig($("in-fb-cfg").value);
+        if (!cfg) {
+          listEl.innerHTML = '<div style="font-size:11.5px;color:var(--muted)">Введите ключ сервера выше.</div>';
+          return;
+        }
+        localStorage.setItem(K_CFG, JSON.stringify(cfg));
+        listEl.innerHTML = '<div style="font-size:11.5px;color:var(--muted)">Загрузка комнат...</div>';
+
+        try {
+          await initFirebase(cfg);
+          const foundMap = new Map();
+
+          try {
+            const snap = await fb.get(fb.ref(db, "vtt_rooms"));
+            if (snap.exists()) {
+              const val = snap.val() || {};
+              Object.keys(val).forEach(function (k) {
+                addKnownRoom(k);
+                foundMap.set(k, val[k]);
+              });
+            }
+          } catch (e) {}
+
+          const known = getKnownRooms();
+          await Promise.all(known.map(async function (code) {
+            if (foundMap.has(code)) return;
+            try {
+              const s = await fb.get(fb.ref(db, "vtt_rooms/" + code));
+              if (s.exists()) foundMap.set(code, s.val());
+              else removeKnownRoom(code);
+            } catch (e) {}
+          }));
+
+          listEl.innerHTML = "";
+          if (foundMap.size === 0) {
+            listEl.innerHTML = '<div style="font-size:11.5px;color:var(--muted)">Активных комнат не найдено.</div>';
+            return;
+          }
+
+          foundMap.forEach(function (data, code) {
+            const meta = (data && data.meta) || {};
+            const title = meta.name || code;
+            const uCnt = data && data.users ? Object.keys(data.users).length : 0;
+            const row = document.createElement("div");
+            row.className = "gm-room-row";
+            row.innerHTML =
+              '<div style="min-width:0;flex:1">' +
+                '<div style="font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">' + escapeHtml(title) + '</div>' +
+                '<div style="font-size:10.5px;color:var(--muted)">Код: ' + escapeHtml(code) + ' • Онлайн: ' + uCnt + '</div>' +
+              '</div>' +
+              '<div style="display:flex;gap:4px">' +
+                '<button type="button" class="btn-p" data-enter="' + escapeHtml(code) + '" style="padding:4px 8px;font-size:11px">Войти</button>' +
+                '<button type="button" class="btn-d" data-del="' + escapeHtml(code) + '" style="padding:4px 7px;font-size:11px">🗑</button>' +
+              '</div>';
+            listEl.appendChild(row);
+          });
+
+          listEl.querySelectorAll("[data-enter]").forEach(function (btn) {
+            btn.onclick = async function () {
+              const code = btn.dataset.enter;
+              const nick = $("in-gm-nick").value.trim() || "Мастер";
+              await enterRoom({ role: "gm", roomCode: code, nick: nick, fbCfg: cfg });
+            };
+          });
+
+          listEl.querySelectorAll("[data-del]").forEach(function (btn) {
+            btn.onclick = async function () {
+              const code = btn.dataset.del;
+              try {
+                await fb.remove(fb.ref(db, "vtt_rooms/" + code));
+                removeKnownRoom(code);
+                btn.closest(".gm-room-row").remove();
+              } catch (e) {
+                showAuthErr("Не удалось удалить комнату: " + e.message);
+              }
+            };
+          });
+        } catch (err) {
+          listEl.innerHTML = '<div style="font-size:11.5px;color:#ff9c8e">' + escapeHtml(err.message) + '</div>';
+        }
+      }
+
+      async function createRoomAction() {
+        showAuthErr("");
+        const nick = $("in-gm-nick").value.trim() || "Мастер";
+        const rName = $("in-room-name").value.trim() || "Комната";
+        const pass = $("in-room-pass").value;
+        const maxP = Math.max(2, Math.min(30, Number($("in-room-max").value) || 8));
+        const cfg = parseFirebaseConfig($("in-fb-cfg").value);
+        if (!cfg) return showAuthErr("Укажите корректный ключ сервера.");
+
+        localStorage.setItem(K_CFG, JSON.stringify(cfg));
+        localStorage.setItem(K_NICK, nick);
+
+        try {
+          await initFirebase(cfg);
+          const roomCode = "R_" + Math.random().toString(36).slice(2, 8).toUpperCase();
+          const passHash = pass ? await sha256(pass) : "";
+          const initData = {
+            meta: { name: rName, passHash: passHash, maxPlayers: maxP, activeScene: "sc_1", bgColor: "#26231f" },
+            scenes: { sc_1: { id: "sc_1", name: "Основной стол", w: 2400, h: 1600, grid: 60, gridOp: 0.25, bg: "" } },
+            items: {},
+            users: {}
+          };
+          await fb.set(fb.ref(db, "vtt_rooms/" + roomCode), initData);
+          addKnownRoom(roomCode);
+          await enterRoom({ role: "gm", roomCode: roomCode, nick: nick, fbCfg: cfg });
+        } catch (err) {
+          showAuthErr(err.message || "Ошибка создания комнаты");
+        }
+      }
+
+      async function joinRoomAction() {
+        showAuthErr("");
+        const nick = $("in-player-nick").value.trim();
+        if (!nick) return showAuthErr("Введите ваш никнейм.");
+        localStorage.setItem(K_NICK, nick);
+
+        let payload = invitedPayload;
+        if (!payload) {
+          const rawKey = $("in-join-key").value.trim();
+          payload = b64Decode(rawKey);
+          if (!payload || !payload.c || !payload.f) {
+            return showAuthErr("Неверный ключ авторизации комнаты.");
+          }
+          localStorage.setItem(K_INV_LOCK, "1");
+          localStorage.setItem(K_INV_PAYLOAD, rawKey);
+        }
+
+        try {
+          await initFirebase(payload.f);
+          const metaSnap = await fb.get(fb.ref(db, "vtt_rooms/" + payload.c + "/meta"));
+          if (!metaSnap.exists()) {
+            return showAuthErr("Комната не найдена или была удалена ГМ-ом.");
+          }
+          const meta = metaSnap.val() || {};
+          if (meta.passHash) {
+            const pIn = $("in-player-pass").value;
+            const hIn = await sha256(pIn);
+            if (hIn !== meta.passHash) {
+              return showAuthErr("Неверный пароль комнаты.");
+            }
+          }
+          await enterRoom({ role: "player", roomCode: payload.c, nick: nick, fbCfg: payload.f });
+        } catch (err) {
+          showAuthErr(err.message || "Не удалось подключиться");
+        }
+      }
+
+      function buildInvitePayload() {
+        return b64Encode({
+          c: session.roomCode,
+          n: roomState.meta.name || session.roomCode,
+          p: roomState.meta.passHash ? 1 : 0,
+          f: session.fbCfg
+        });
+      }
+
+      async function enterRoom(opts) {
+        session.active = true;
+        session.role = opts.role;
+        session.roomCode = opts.roomCode;
+        session.nick = opts.nick;
+        session.fbCfg = opts.fbCfg;
+
+        $("auth-screen").style.display = "none";
+        $("app").style.display = "block";
+
+        const isGm = session.role === "gm";
+        $("gm-invite-sec").style.display = isGm ? "flex" : "none";
+        $("btn-delete-cur-room").style.display = isGm ? "inline-block" : "none";
+        $("btn-add-gmtok").style.display = isGm ? "block" : "none";
+        $("gm-scene-actions").style.display = isGm ? "flex" : "none";
+        $("gm-bg-sec").style.display = isGm ? "flex" : "none";
+        $("gm-bulk-sec").style.display = isGm ? "flex" : "none";
+
+        const uRef = fb.ref(db, "vtt_rooms/" + session.roomCode + "/users/" + myUid);
+        await fb.set(uRef, { id: myUid, nick: session.nick, role: session.role, ts: Date.now() });
+        fb.onDisconnect(uRef).remove();
+
+        fb.onValue(fb.ref(db, "vtt_rooms/" + session.roomCode + "/meta"), function (s) {
+          if (!s.exists()) {
+            alert("Комната закрыта ГМ-ом.");
+            location.reload();
+            return;
+          }
+          roomState.meta = Object.assign({ name: "Комната", activeScene: "sc_1", bgColor: "#26231f" }, s.val());
+          syncAll();
+        });
+
+        fb.onValue(fb.ref(db, "vtt_rooms/" + session.roomCode + "/scenes"), function (s) {
+          if (s.exists()) roomState.scenes = s.val() || {};
+          syncAll();
+        });
+
+        fb.onValue(fb.ref(db, "vtt_rooms/" + session.roomCode + "/items"), function (s) {
+          roomState.items = s.exists() ? (s.val() || {}) : {};
+          syncAll();
+        });
+
+        fb.onValue(fb.ref(db, "vtt_rooms/" + session.roomCode + "/live"), function (s) {
+          roomState.live = s.exists() ? (s.val() || {}) : {};
+          applyLiveTransforms();
+        });
+
+        fb.onValue(fb.ref(db, "vtt_rooms/" + session.roomCode + "/users"), function (s) {
+          roomState.users = s.exists() ? (s.val() || {}) : {};
+          renderUsers();
+          emitEvent("users", roomState.users);
+        });
+
+        fb.onValue(fb.ref(db, "vtt_rooms/" + session.roomCode + "/plugins"), function (s) {
+          roomState.plugins = s.exists() ? (s.val() || {}) : {};
+          Object.keys(plugins).forEach(function (pid) {
+            safePluginCall(plugins[pid], "onData", roomState.plugins[pid] || {});
+          });
+        });
+
+        fb.onValue(fb.ref(db, "vtt_rooms/" + session.roomCode + "/ping"), function (s) {
+          if (!s.exists()) return;
+          const p = s.val();
+          if (p && p.ts && Date.now() - p.ts < 3500) {
+            pingFx = {
+              x: p.x,
+              y: p.y,
+              nick: p.nick || "Игрок",
+              role: p.role || "player",
+              t0: performance.now()
+            };
+            ensureFxLoop();
+          }
+        });
+
+
+        Object.keys(plugins).forEach(function (pid) {
+          safePluginCall(plugins[pid], "onData", roomState.plugins[pid] || {});
+        });
+
+        emitEvent("ready", session);
+        centerCamera();
+        activateSlot("room", true);
+      }
+
+      function escapeHtml(s) {
+        return String(s || "").replace(/[&<>"']/g, function (m) {
+          return ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[m];
+        });
+      }
+
+      function getActiveScene() {
+        const sid = roomState.meta.activeScene || "sc_1";
+        return roomState.scenes[sid] || Object.values(roomState.scenes)[0] || { id: "sc_1", name: "Основной стол", w: 2400, h: 1600, grid: 60, gridOp: 0.25, bg: "" };
+      }
+
+      // СИНХРОНИЗАЦИЯ СЦЕНЫ, ФОНА И СЕТКИ
+      function syncAll() {
+        const sc = getActiveScene();
+        const stg = $("stage");
+        stg.style.width = sc.w + "px";
+        stg.style.height = sc.h + "px";
+        stg.style.backgroundColor = sc.bgColor || roomState.meta.bgColor || "#26231f";
+        $("stage-size-badge").textContent = sc.w + "×" + sc.h + " ┛";
+        $("lbl-room-name").textContent = roomState.meta.name || session.roomCode;
+
+        const bg = $("bg-layer");
+        if (sc.bg) {
+          if (bg.src !== sc.bg) bg.src = sc.bg;
+          bg.style.display = "block";
+        } else {
+          bg.style.display = "none";
+          bg.removeAttribute("src");
+        }
+
+        const sel = $("sel-scene");
+        sel.innerHTML = "";
+        Object.values(roomState.scenes).forEach(function (s) {
+          const opt = document.createElement("option");
+          opt.value = s.id;
+          opt.textContent = s.name || s.id;
+          if (s.id === sc.id) opt.selected = true;
+          sel.appendChild(opt);
+        });
+
+        $("in-scene-rename").value = sc.name || "";
+        $("in-sc-w").value = sc.w || 2400;
+        $("in-sc-h").value = sc.h || 1600;
+        $("in-sc-bgcol").value = sc.bgColor || "#26231f";
+        $("rng-grid-sz").value = sc.grid || 60;
+        $("lbl-grid-sz").textContent = (sc.grid || 60) + " px";
+        const gOp = Math.round((sc.gridOp !== undefined ? sc.gridOp : 0.25) * 100);
+        $("rng-grid-op").value = gOp;
+        $("lbl-grid-op").textContent = gOp + "%";
+$("sel-grid-type").value = sc.gridType || "square";
+
+        drawGrid(sc);
+        renderItems(sc);
+
+        Object.keys(plugins).forEach(function (pid) {
+          safePluginCall(plugins[pid], "onSync");
+        });
+        emitEvent("sync", sc);
+      }
+
+function snapToGrid(x, y, w, h, sc) {
+  const step = Math.max(20, Number(sc.grid) || 60);
+  if (sc.gridType !== "hex") {
+    return { x: Math.round(x / step) * step, y: Math.round(y / step) * step };
+  }
+  // Привязка центра токена к центру ближайшего гекса (flat-top)
+  const r = step / 2, dx = r * 1.5, dy = r * Math.sqrt(3);
+  const cx = x + w / 2, cy = y + h / 2;
+  const col = Math.round(cx / dx);
+  const offY = (Math.abs(col) % 2) * (dy / 2);
+  const row = Math.round((cy - offY) / dy);
+  return {
+    x: Math.round(col * dx - w / 2),
+    y: Math.round(row * dy + offY - h / 2)
+  };
+}
+
+function drawGrid(sc) {
+  const cvs = $("grid-cvs");
+  const step = Math.max(20, Number(sc.grid) || 60);
+  const op = sc.gridOp !== undefined ? Number(sc.gridOp) : 0.25;
+  if (cvs.width !== sc.w || cvs.height !== sc.h) { cvs.width = sc.w; cvs.height = sc.h; }
+  const ctx = cvs.getContext("2d");
+  ctx.clearRect(0, 0, sc.w, sc.h);
+  if (op <= 0.01) return;
+
+  ctx.strokeStyle = "rgba(239, 230, 213, " + op + ")";
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+
+  if (sc.gridType === "hex") {
+    const r = step / 2, dx = r * 1.5, dy = r * Math.sqrt(3);
+    const cols = Math.ceil(sc.w / dx) + 1, rows = Math.ceil(sc.h / dy) + 1;
+    for (let col = 0; col <= cols; col++) {
+      const cx = col * dx, offY = (col % 2) * (dy / 2);
+      for (let row = 0; row <= rows; row++) {
+        const cy = row * dy + offY;
+        for (let i = 0; i < 6; i++) {
+          const a = (Math.PI / 3) * i;
+          const px = cx + r * Math.cos(a), py = cy + r * Math.sin(a);
+          if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+        }
+        ctx.closePath();
+      }
+    }
+  } else {
+    for (let x = step; x < sc.w; x += step) { ctx.moveTo(x + 0.5, 0); ctx.lineTo(x + 0.5, sc.h); }
+    for (let y = step; y < sc.h; y += step) { ctx.moveTo(0, y + 0.5); ctx.lineTo(sc.w, y + 0.5); }
+  }
+  ctx.stroke();
+}
+
+
+      function renderUsers() {
+        const list = $("users-list");
+        const arr = Object.values(roomState.users || {});
+        $("lbl-users-count").textContent = String(arr.length);
+        list.innerHTML = "";
+        arr.forEach(function (u) {
+          const row = document.createElement("div");
+          row.className = "user-chip";
+          row.innerHTML =
+            '<span>' + (u.role === "gm" ? "👑 " : "🎲 ") + escapeHtml(u.nick) + '</span>' +
+            '<span style="font-size:10.5px;color:var(--muted)">' + (u.id === myUid ? "Вы" : "В сети") + '</span>';
+          list.appendChild(row);
+        });
+      }
+
+      // РЕНДЕР И УПРАВЛЕНИЕ ОБЪЕКТАМИ НА СТОЛЕ
+      const itemNodes = new Map();
+
+      function renderItems(sc) {
+        const layer = $("items-layer");
+        const isGm = session.role === "gm";
+        const visibleIds = new Set();
+
+        Object.values(roomState.items || {}).forEach(function (it) {
+          if (!it || it.scene !== sc.id) return;
+          if (it.gmOnly && !isGm) return;
+          visibleIds.add(it.id);
+
+          let el = itemNodes.get(it.id);
+          if (!el) {
+            el = document.createElement("div");
+            el.className = "vtt-item";
+            el.dataset.id = it.id;
+            bindItemPointer(el, it.id);
+            layer.appendChild(el);
+            itemNodes.set(it.id, el);
+          }
+
+          el.classList.toggle("sel", it.id === selectedId);
+          el.classList.toggle("gm-only", !!it.gmOnly);
+          el.classList.toggle("locked-art", it.kind === "art" && !!it.locked);
+          el.classList.toggle("is-tok", it.kind === "tok");
+          el.classList.toggle("is-art", it.kind === "art");
+          el.style.zIndex = it.kind === "tok" ? "6" : "3";
+
+          if (!dragItem || dragItem.id !== it.id) {
+            const livePos = roomState.live && roomState.live[it.id];
+            const px = livePos ? livePos.x : it.x;
+            const py = livePos ? livePos.y : it.y;
+            el.style.transform = "translate3d(" + px + "px," + py + "px,0)";
+          }
+          if (!resizeItem || resizeItem.id !== it.id) {
+            el.style.width = it.w + "px";
+            el.style.height = it.h + "px";
+          }
+
+          const sig = [it.kind, it.img, it.name, it.imgZoom, it.imgX, it.imgY, it.locked, it.gmProtected].join("|");
+          if (el.dataset.sig !== sig) {
+            el.dataset.sig = sig;
+            const existingPlCvs = el.querySelector(".vtt-item-plugin-cvs");
+
+            if (it.kind === "tok") {
+              const iz = (it.imgZoom || 100) / 100;
+              const ix = it.imgX || 0;
+              const iy = it.imgY || 0;
+              el.innerHTML =
+                '<div class="vtt-tok-box">' +
+                  '<div class="vtt-tok-crop">' +
+                    (it.img ? '<img src="' + escapeHtml(it.img) + '" style="transform:translate(calc(-50% + ' + ix + 'px),calc(-50% + ' + iy + 'px)) scale(' + iz + ')">' : '') +
+                  '</div>' +
+                  (it.name ? '<div class="vtt-tok-lbl">' + escapeHtml(it.name) + '</div>' : '') +
+                '</div>' +
+                '<div class="vtt-resize"></div>';
+              if (existingPlCvs) el.appendChild(existingPlCvs);
+            } else {
+              el.innerHTML =
+                '<div class="vtt-art-box">' +
+                  (it.img ? '<img src="' + escapeHtml(it.img) + '">' : '') +
+                  (it.locked ? '<div class="vtt-art-pin">📌 Закреплён</div>' : '') +
+                '</div>' +
+                '<div class="vtt-resize"></div>';
+              if (existingPlCvs) el.appendChild(existingPlCvs);
+            }
+          }
+        });
+
+        itemNodes.forEach(function (el, id) {
+          if (!visibleIds.has(id)) {
+            el.remove();
+            itemNodes.delete(id);
+          }
+        });
+      }
+
+      function getOrCreateItemCanvas(id, createIfMissing) {
+        const el = itemNodes.get(id);
+        const it = roomState.items[id];
+        if (!el || !it) return null;
+        let cvs = el.querySelector(".vtt-item-plugin-cvs");
+        if (!cvs) {
+          if (!createIfMissing) return null;
+          cvs = document.createElement("canvas");
+          cvs.className = "vtt-item-plugin-cvs";
+          cvs.width = Math.max(1, Math.round(it.w || 60));
+          cvs.height = Math.max(1, Math.round(it.h || 60));
+          el.appendChild(cvs);
+        }
+        return cvs;
+      }
+
+      function applyLiveTransforms() {
+        Object.entries(roomState.live || {}).forEach(function (kv) {
+          const id = kv[0], pos = kv[1];
+          if (!pos || (dragItem && dragItem.id === id)) return;
+          const el = itemNodes.get(id);
+          if (el) el.style.transform = "translate3d(" + pos.x + "px," + pos.y + "px,0)";
+        });
+      }
+
+      function canControlItem(it) {
+        if (!it) return false;
+        if (session.role === "gm") return true;
+        if (it.gmProtected || it.gmOnly) return false;
+        if (it.kind === "art" && it.locked) return false;
+        return true;
+      }
+
+      function bindItemPointer(el, id) {
+        el.addEventListener("pointerdown", function (e) {
+          if (e.button === 1 || e.altKey) return;
+          if (activePluginTool && activePluginId) return;
+          if (baseTool !== "select") return;
+
+          const it = roomState.items[id];
+          if (!it) return;
+          const isGm = session.role === "gm";
+
+          if (!isGm && it.kind === "art" && it.locked) return;
+
+          e.stopPropagation();
+          selectItemById(id);
+
+          if (e.button !== 0 || !canControlItem(it)) return;
+
+          const pt = screenToStage(e.clientX, e.clientY);
+          if (e.target.classList.contains("vtt-resize")) {
+            resizeItem = {
+              id: id,
+              startX: pt.x,
+              startY: pt.y,
+              origW: it.w,
+              origH: it.h,
+              curW: it.w,
+              curH: it.h
+            };
+          } else {
+            if (it.kind === "art" && it.locked) return;
+            dragItem = {
+              id: id,
+              offX: pt.x - it.x,
+              offY: pt.y - it.y,
+              curX: it.x,
+              curY: it.y,
+              lastSend: 0
+            };
+          }
+        });
+
+        el.addEventListener("dblclick", function (e) {
+          if (activePluginTool) return;
+          const it = roomState.items[id];
+          if (!it || !canControlItem(it)) return;
+          e.stopPropagation();
+          if (it.kind === "tok") openTokenEditor(id);
+          else openArtEditor(id);
+        });
+
+        el.addEventListener("contextmenu", function (e) {
+          e.preventDefault();
+          e.stopPropagation();
+          selectItemById(id);
+          openItemCtxMenu(e.clientX, e.clientY, id);
+        });
+      }
+
+      function selectItemById(id) {
+        selectedId = id || null;
+        renderItems(getActiveScene());
+        Object.keys(plugins).forEach(function (pid) {
+          safePluginCall(plugins[pid], "onSync");
+        });
+        emitEvent("select", selectedId);
+      }
+
+      // КАМЕРА И КООРДИНАТЫ СТОЛА
+      function applyCamera() {
+        $("stage").style.transform = "translate3d(" + pan.x + "px," + pan.y + "px,0) scale(" + zoom + ")";
+        emitEvent("camera", { x: pan.x, y: pan.y, zoom: zoom });
+      }
+
+      function centerCamera() {
+        const sc = getActiveScene();
+        const vp = $("viewport").getBoundingClientRect();
+        const fit = Math.min((vp.width - 120) / sc.w, (vp.height - 120) / sc.h, 1);
+        zoom = Math.max(0.2, Math.min(1.5, fit));
+        pan.x = Math.round((vp.width - sc.w * zoom) / 2);
+        pan.y = Math.round((vp.height - sc.h * zoom) / 2);
+        applyCamera();
+      }
+
+      function screenToStage(cx, cy) {
+        const stg = $("stage");
+        const r = stg.getBoundingClientRect();
+        const border = stg.clientLeft || 0;
+        const innerW = stg.clientWidth || 1;
+        const scale = (r.width - border * 2 * zoom) / innerW || zoom;
+        return {
+          x: (cx - r.left) / scale - border,
+          y: (cy - r.top) / scale - border
+        };
+      }
+
+      function setupViewportEvents() {
+        const vp = $("viewport");
+
+        vp.addEventListener("auxclick", function (e) {
+          if (e.button === 1) e.preventDefault();
+        });
+
+        vp.addEventListener("contextmenu", function (e) {
+          e.preventDefault();
+          const pt = screenToStage(e.clientX, e.clientY);
+          openStageCtxMenu(e.clientX, e.clientY, pt.x, pt.y);
+        });
+
+        vp.addEventListener("pointerleave", function (e) {
+          if (activePluginTool && activePluginTool.onPointerLeave) {
+            activePluginTool.onPointerLeave(e);
+          }
+        });
+
+        vp.addEventListener("wheel", function (e) {
+          e.preventDefault();
+          const rect = vp.getBoundingClientRect();
+          const mx = e.clientX - rect.left;
+          const my = e.clientY - rect.top;
+          const oldZoom = zoom;
+          const factor = e.deltaY < 0 ? 1.12 : 0.89;
+          zoom = Math.max(0.15, Math.min(3.2, zoom * factor));
+          pan.x = mx - (mx - pan.x) * (zoom / oldZoom);
+          pan.y = my - (my - pan.y) * (zoom / oldZoom);
+          applyCamera();
+        }, { passive: false });
+
+        vp.addEventListener("pointerdown", function (e) {
+          closeCtxMenu();
+
+          if (e.button === 1 || (e.button === 0 && e.altKey)) {
+            e.preventDefault();
+            isPanning = true;
+            panStart = { x: e.clientX - pan.x, y: e.clientY - pan.y };
+            vp.classList.add("panning");
+            return;
+          }
+
+          const pt = screenToStage(e.clientX, e.clientY);
+
+          if (e.button === 0 && e.target && e.target.classList && e.target.classList.contains("vtt-resize")) {
+            const itemWrap = e.target.closest(".vtt-item");
+            const rid = itemWrap && itemWrap.dataset.id;
+            const it = rid ? roomState.items[rid] : null;
+            if (it && canControlItem(it)) {
+              e.stopPropagation();
+              resizeItem = {
+                id: rid,
+                startX: pt.x,
+                startY: pt.y,
+                origW: it.w,
+                origH: it.h,
+                curW: it.w,
+                curH: it.h
+              };
+              return;
+            }
+          }
+
+          if (activePluginTool && activePluginTool.onPointerDown) {
+            activePluginTool.onPointerDown(e, pt.x, pt.y);
+            return;
+          }
+
+          if (e.button !== 0) return;
+
+          if (baseTool === "ruler") {
+            rulerState = { x1: pt.x, y1: pt.y, x2: pt.x, y2: pt.y };
+            ensureFxLoop();
+            return;
+          }
+
+          if (selectedId) {
+            selectItemById(null);
+          }
+
+          isPanning = true;
+          panStart = { x: e.clientX - pan.x, y: e.clientY - pan.y };
+          vp.classList.add("panning");
+        });
+
+        window.addEventListener("pointermove", function (e) {
+          if (isPanning) {
+            pan.x = e.clientX - panStart.x;
+            pan.y = e.clientY - panStart.y;
+            applyCamera();
+            return;
+          }
+
+          const pt = screenToStage(e.clientX, e.clientY);
+
+          if (resizeItem) {
+            const nw = Math.max(28, Math.round(resizeItem.origW + (pt.x - resizeItem.startX)));
+            const nh = Math.max(28, Math.round(resizeItem.origH + (pt.y - resizeItem.startY)));
+            resizeItem.curW = nw;
+            resizeItem.curH = nh;
+            const el = itemNodes.get(resizeItem.id);
+            if (el) {
+              el.style.width = nw + "px";
+              el.style.height = nh + "px";
+            }
+            return;
+          }
+
+          if (activePluginTool && activePluginTool.onPointerMove) {
+            activePluginTool.onPointerMove(e, pt.x, pt.y);
+            return;
+          }
+
+          if (dragItem) {
+            const nx = Math.round(pt.x - dragItem.offX);
+            const ny = Math.round(pt.y - dragItem.offY);
+            dragItem.curX = nx;
+            dragItem.curY = ny;
+            const el = itemNodes.get(dragItem.id);
+            if (el) el.style.transform = "translate3d(" + nx + "px," + ny + "px,0)";
+
+            const now = Date.now();
+            if (now - dragItem.lastSend > 45) {
+              dragItem.lastSend = now;
+              fb.set(fb.ref(db, "vtt_rooms/" + session.roomCode + "/live/" + dragItem.id), { x: nx, y: ny });
+            }
+            return;
+          }
+
+          if (rulerState) {
+            rulerState.x2 = pt.x;
+            rulerState.y2 = pt.y;
+          }
+        });
+
+        function finishPointer(e) {
+          if (isPanning) {
+            isPanning = false;
+            vp.classList.remove("panning");
+            return;
+          }
+
+          if (resizeItem) {
+            const r = resizeItem;
+            resizeItem = null;
+            fb.update(fb.ref(db, "vtt_rooms/" + session.roomCode + "/items/" + r.id), { w: r.curW, h: r.curH });
+            return;
+          }
+
+          if (activePluginTool && activePluginTool.onPointerUp) {
+            activePluginTool.onPointerUp(e);
+          }
+
+          if (dragItem) {
+            const d = dragItem;
+            dragItem = null;
+            const it = roomState.items[d.id];
+            if (it) {
+              let fx = d.curX, fy = d.curY;
+if (it.kind === "tok" && $("chk-snap").checked) {
+  const sn = snapToGrid(fx, fy, it.w, it.h, getActiveScene());
+  fx = sn.x;
+  fy = sn.y;
+}
+
+              fb.remove(fb.ref(db, "vtt_rooms/" + session.roomCode + "/live/" + d.id));
+              fb.update(fb.ref(db, "vtt_rooms/" + session.roomCode + "/items/" + d.id), { x: fx, y: fy });
+            }
+          }
+
+          if (rulerState) {
+            rulerState = null;
+          }
+        }
+
+        window.addEventListener("pointerup", finishPointer);
+        window.addEventListener("pointercancel", finishPointer);
+
+        vp.addEventListener("dblclick", function (e) {
+          if (activePluginTool) return;
+          const pt = screenToStage(e.clientX, e.clientY);
+          fb.set(fb.ref(db, "vtt_rooms/" + session.roomCode + "/ping"), {
+            x: Math.round(pt.x),
+            y: Math.round(pt.y),
+            nick: session.nick || "Игрок",
+            role: session.role || "player",
+            ts: Date.now()
+          });
+        });
+
+      }
+
+      // ЭФФЕКТЫ ЛИНЕЙКИ И МАЯЧКА-ПИНГА ПО ТРЕБОВАНИЮ
+      function ensureFxLoop() {
+        if (fxRaf) return;
+        fxRaf = requestAnimationFrame(renderFxFrame);
+      }
+
+       function renderFxFrame(now) {
+        fxRaf = 0;
+        const sc = getActiveScene();
+
+        const cvs = $("fx-cvs");
+       
+          ctx.fillText(txt, mx, my - th * 0.22);
+          ctx.restore();
+        }
+
+       function renderFxFrame(now) {
+        fxRaf = 0;
+        const sc = getActiveScene();
+        const cvs = $("fx-cvs");
+        if (cvs.width !== sc.w || cvs.height !== sc.h) {
+          cvs.width = sc.w;
+          cvs.height = sc.h;
+        }
+        const ctx = cvs.getContext("2d");
+        ctx.clearRect(0, 0, sc.w, sc.h);
+
+        let keepRunning = false;
+        const invZ = Math.max(1, 1 / Math.max(0.15, zoom));
+
+        if (rulerState) {
+          keepRunning = true;
+          const dx = rulerState.x2 - rulerState.x1;
+          const dy = rulerState.y2 - rulerState.y1;
+          const distPx = Math.hypot(dx, dy);
+          const cells = (distPx / (sc.grid || 60)).toFixed(1);
+          const meters = (cells * 1.5).toFixed(1);
+
+          ctx.save();
+          ctx.strokeStyle = "rgba(23, 21, 18, 0.85)";
+          ctx.lineWidth = 6 * invZ;
+          ctx.lineCap = "round";
+          ctx.beginPath();
+          ctx.moveTo(rulerState.x1, rulerState.y1);
+          ctx.lineTo(rulerState.x2, rulerState.y2);
+          ctx.stroke();
+
+          ctx.strokeStyle = "#d9a75c";
+          ctx.lineWidth = 3.5 * invZ;
+          ctx.setLineDash([10 * invZ, 7 * invZ]);
+          ctx.beginPath();
+          ctx.moveTo(rulerState.x1, rulerState.y1);
+          ctx.lineTo(rulerState.x2, rulerState.y2);
+          ctx.stroke();
+          ctx.setLineDash([]);
+
+          ctx.fillStyle = "#ffd27d";
+          [
+            [rulerState.x1, rulerState.y1],
+            [rulerState.x2, rulerState.y2]
+          ].forEach(function (pt) {
+            ctx.beginPath();
+            ctx.arc(pt[0], pt[1], 4.5 * invZ, 0, Math.PI * 2);
+            ctx.fill();
+          });
+
+          const mx = (rulerState.x1 + rulerState.x2) / 2;
+          const my = (rulerState.y1 + rulerState.y2) / 2 - 18 * invZ;
+          const txt = cells + " кл. (" + meters + " м)";
+          const fontSize = Math.round(14 * invZ);
+          ctx.font = "bold " + fontSize + "px sans-serif";
+          const tw = ctx.measureText(txt).width + 16 * invZ;
+          const th = 24 * invZ;
+
+          ctx.fillStyle = "rgba(23, 21, 18, 0.94)";
+          ctx.strokeStyle = "#d9a75c";
+          ctx.lineWidth = 1.5 * invZ;
+          ctx.fillRect(mx - tw / 2, my - th * 0.72, tw, th);
+          ctx.strokeRect(mx - tw / 2, my - th * 0.72, tw, th);
+
+          ctx.fillStyle = "#efe6d5";
+          ctx.textAlign = "center";
+          ctx.textBaseline = "middle";
+          ctx.fillText(txt, mx, my - th * 0.22);
+          ctx.restore();
+        }
+
+        if (pingFx) {
+          const dt = (now - pingFx.t0) / 1000;
+          if (dt < 3.0) {
+            keepRunning = true;
+            const al = Math.max(0, 1 - dt / 3.0);
+            const r1 = ((dt * 95) % 90) * invZ;
+            const r2 = (((dt + 0.45) * 95) % 90) * invZ;
+            const col = pingFx.role === "gm" ? "217, 167, 92" : "118, 166, 158";
+            const hexCol = pingFx.role === "gm" ? "#d9a75c" : "#76a69e";
+
+            ctx.save();
+            // Две расходящиеся волны
+            [r1, r2].forEach(function (rad) {
+              ctx.strokeStyle = "rgba(" + col + ", " + al + ")";
+              ctx.lineWidth = 4 * invZ;
+              ctx.beginPath();
+              ctx.arc(pingFx.x, pingFx.y, rad, 0, Math.PI * 2);
+              ctx.stroke();
+            });
+
+            // Центральная точка
+            ctx.fillStyle = "rgba(" + col + ", " + al + ")";
+            ctx.beginPath();
+            ctx.arc(pingFx.x, pingFx.y, 6 * invZ, 0, Math.PI * 2);
+            ctx.fill();
+
+            // Плашка с именем того, кто пингует
+            const who = (pingFx.role === "gm" ? "👑 " : "📍 ") + (pingFx.nick || "Игрок");
+            const fSz = Math.round(13 * invZ);
+            ctx.font = "bold " + fSz + "px sans-serif";
+            const tw = ctx.measureText(who).width + 14 * invZ;
+            const th = 22 * invZ;
+            const bx = pingFx.x - tw / 2;
+            const by = pingFx.y - 28 * invZ - th;
+
+            ctx.globalAlpha = al;
+            ctx.fillStyle = "rgba(23, 21, 18, 0.94)";
+            ctx.strokeStyle = hexCol;
+            ctx.lineWidth = 1.5 * invZ;
+            ctx.fillRect(bx, by, tw, th);
+            ctx.strokeRect(bx, by, tw, th);
+
+            ctx.fillStyle = "#efe6d5";
+            ctx.textAlign = "center";
+            ctx.textBaseline = "middle";
+            ctx.fillText(who, pingFx.x, by + th / 2);
+
+            // Если маячок за пределами экрана — рисуем указатель у края видимой области
+            const vp = $("viewport");
+            if (vp) {
+              const scrX = pingFx.x * zoom + pan.x;
+              const scrY = pingFx.y * zoom + pan.y;
+              const vw = vp.clientWidth;
+              const vh = vp.clientHeight;
+              const pad = 34;
+
+              if (scrX < 0 || scrX > vw || scrY < 0 || scrY > vh) {
+                const cx = vw / 2;
+                const cy = vh / 2;
+                const ang = Math.atan2(scrY - cy, scrX - cx);
+                const clampedX = Math.max(pad, Math.min(vw - pad, scrX));
+                const clampedY = Math.max(pad, Math.min(vh - pad, scrY));
+                const edgePt = screenToStage(clampedX, clampedY);
+
+                ctx.save();
+                ctx.translate(edgePt.x, edgePt.y);
+                ctx.rotate(ang);
+                ctx.fillStyle = hexCol;
+                ctx.strokeStyle = "#171512";
+                ctx.lineWidth = 2 * invZ;
+                ctx.beginPath();
+                ctx.moveTo(14 * invZ, 0);
+                ctx.lineTo(-10 * invZ, -9 * invZ);
+                ctx.lineTo(-6 * invZ, 0);
+                ctx.lineTo(-10 * invZ, 9 * invZ);
+                ctx.closePath();
+                ctx.fill();
+                ctx.stroke();
+                ctx.restore();
+
+                // Подпись ника возле стрелки на краю экрана
+                ctx.fillStyle = "rgba(23, 21, 18, 0.94)";
+                ctx.strokeStyle = hexCol;
+                ctx.fillRect(edgePt.x - tw / 2, edgePt.y + 14 * invZ, tw, th);
+                ctx.strokeRect(edgePt.x - tw / 2, edgePt.y + 14 * invZ, tw, th);
+                ctx.fillStyle = "#efe6d5";
+                ctx.fillText(who, edgePt.x, edgePt.y + 14 * invZ + th / 2);
+              }
+            }
+
+            ctx.restore();
+          } else {
+            pingFx = null;
+          }
+        }
+
+        if (keepRunning) ensureFxLoop();
+      }
+
+      // КОНТЕКСТНОЕ МЕНЮ ОБЪЕКТА, СПАВН ПО ПКМ, РЕДАКТОР ТОКЕНА И РЕДАКТОР АРТА
+
+
+
+      // КОНТЕКСТНОЕ МЕНЮ ОБЪЕКТА, СПАВН ПО ПКМ, РЕДАКТОР ТОКЕНА И РЕДАКТОР АРТА
+      function closeCtxMenu() {
+        $("ctx-menu").style.display = "none";
+      }
+
+      function openStageCtxMenu(cx, cy, sx, sy) {
+        if (!session.active) return;
+        const isGm = session.role === "gm";
+        const menu = $("ctx-menu");
+        menu.innerHTML = "";
+
+        function addBtn(label, cls, fn) {
+          const b = document.createElement("button");
+          b.type = "button";
+          b.className = "ctx-btn " + (cls || "");
+          b.textContent = label;
+          b.onclick = function () {
+            closeCtxMenu();
+            fn();
+          };
+          menu.appendChild(b);
+        }
+
+        addBtn("🎭 Создать токен здесь", "", function () {
+          spawnItem("tok", false, { x: sx, y: sy });
+        });
+        addBtn("🖼️ Добавить арт здесь", "", function () {
+          spawnItem("art", false, { x: sx, y: sy });
+        });
+        if (isGm) {
+          addBtn("🕵️ Скрытый ГМ-токен", "", function () {
+            spawnItem("tok", true, { x: sx, y: sy });
+          });
+        }
+        addBtn("📍 Поставить маячок", "", function () {
+          fb.set(fb.ref(db, "vtt_rooms/" + session.roomCode + "/ping"), {
+            x: Math.round(sx),
+            y: Math.round(sy),
+            nick: session.nick || "Игрок",
+            role: session.role || "player",
+            ts: Date.now()
+          });
+        });
+
+
+        menu.style.display = "flex";
+        menu.style.left = Math.min(window.innerWidth - 210, cx) + "px";
+        menu.style.top = Math.min(window.innerHeight - 200, cy) + "px";
+      }
+
+      function openItemCtxMenu(cx, cy, id) {
+        const it = roomState.items[id];
+        if (!it) return;
+        const isGm = session.role === "gm";
+        const menu = $("ctx-menu");
+        menu.innerHTML = "";
+
+        function addBtn(label, cls, fn) {
+          const b = document.createElement("button");
+          b.type = "button";
+          b.className = "ctx-btn " + (cls || "");
+          b.textContent = label;
+          b.onclick = function () {
+            closeCtxMenu();
+            fn();
+          };
+          menu.appendChild(b);
+        }
+
+        if (canControlItem(it) && it.kind === "tok") {
+          addBtn("🎭 Настроить портрет и имя", "", function () { openTokenEditor(id); });
+        }
+
+        if (canControlItem(it) && it.kind === "art") {
+          addBtn("🖼️ Изменить арт", "", function () { openArtEditor(id); });
+        }
+
+        if (isGm && it.kind === "art") {
+          addBtn(it.locked ? "🔓 Открепить арт" : "📌 Закрепить арт", "", function () {
+            fb.update(fb.ref(db, "vtt_rooms/" + session.roomCode + "/items/" + id), { locked: !it.locked });
+          });
+        }
+
+        if (isGm) {
+          addBtn(it.gmOnly ? "👁️ Показать игрокам" : "🕵️ Скрыть от игроков", "", function () {
+            fb.update(fb.ref(db, "vtt_rooms/" + session.roomCode + "/items/" + id), { gmOnly: !it.gmOnly });
+          });
+          addBtn(it.gmProtected ? "🔓 Разрешить игрокам" : "🛡️ Защита ГМ-а", "", function () {
+            fb.update(fb.ref(db, "vtt_rooms/" + session.roomCode + "/items/" + id), { gmProtected: !it.gmProtected });
+          });
+        }
+
+        if (canControlItem(it)) {
+          addBtn("🗑 Удалить объект", "danger", function () {
+            if (selectedId === id) selectedId = null;
+            fb.remove(fb.ref(db, "vtt_rooms/" + session.roomCode + "/items/" + id));
+          });
+        }
+
+        if (!menu.children.length) return;
+        menu.style.display = "flex";
+        menu.style.left = Math.min(window.innerWidth - 210, cx) + "px";
+        menu.style.top = Math.min(window.innerHeight - 200, cy) + "px";
+      }
+
+      let editingTok = null;
+      function openTokenEditor(id) {
+        const it = roomState.items[id];
+        if (!it) return;
+        editingTok = {
+          id: id,
+          name: it.name || "",
+          img: it.img || "",
+          imgZoom: it.imgZoom || 100,
+          imgX: it.imgX || 0,
+          imgY: it.imgY || 0
+        };
+        $("in-tok-name").value = editingTok.name;
+        $("rng-tok-zoom").value = editingTok.imgZoom;
+        $("lbl-tok-zoom").textContent = editingTok.imgZoom + "%";
+        updateTokenPreview();
+        $("modal-bg").style.display = "flex";
+      }
+
+      function updateTokenPreview() {
+        if (!editingTok) return;
+        const img = $("tok-prev-img");
+        img.src = editingTok.img || "";
+        const z = editingTok.imgZoom / 100;
+        img.style.transform = "translate(calc(-50% + " + editingTok.imgX + "px),calc(-50% + " + editingTok.imgY + "px)) scale(" + z + ")";
+      }
+
+      let editingArt = null;
+      function openArtEditor(id) {
+        const it = roomState.items[id];
+        if (!it || it.kind !== "art") return;
+        editingArt = {
+          id: id,
+          name: it.name || "Арт",
+          img: it.img || "",
+          w: it.w || 300,
+          h: it.h || 300,
+          locked: !!it.locked,
+          natW: it.w || 300,
+          natH: it.h || 300
+        };
+        $("in-art-name").value = editingArt.name;
+        $("in-art-w").value = editingArt.w;
+        $("in-art-h").value = editingArt.h;
+        $("chk-art-locked").checked = editingArt.locked;
+        $("art-lock-row").style.display = session.role === "gm" ? "flex" : "none";
+        const pImg = $("art-prev-img");
+        pImg.onload = function () {
+          if (editingArt && pImg.naturalWidth > 0) {
+            editingArt.natW = pImg.naturalWidth;
+            editingArt.natH = pImg.naturalHeight;
+          }
+        };
+        pImg.src = editingArt.img;
+        $("art-modal-bg").style.display = "flex";
+      }
+
+      function setupModalEvents() {
+        $("btn-modal-x").onclick = function () { $("modal-bg").style.display = "none"; };
+        $("rng-tok-zoom").oninput = function () {
+          if (!editingTok) return;
+          editingTok.imgZoom = Number($("rng-tok-zoom").value) || 100;
+          $("lbl-tok-zoom").textContent = editingTok.imgZoom + "%";
+          updateTokenPreview();
+        };
+
+        const ring = $("tok-prev-ring");
+        let panningImg = false;
+        let imgStart = { x: 0, y: 0 };
+
+        ring.addEventListener("wheel", function (e) {
+          e.preventDefault();
+          if (!editingTok) return;
+          const step = e.deltaY < 0 ? 12 : -12;
+          editingTok.imgZoom = Math.max(50, Math.min(320, editingTok.imgZoom + step));
+          $("rng-tok-zoom").value = editingTok.imgZoom;
+          $("lbl-tok-zoom").textContent = editingTok.imgZoom + "%";
+          updateTokenPreview();
+        }, { passive: false });
+
+        ring.addEventListener("pointerdown", function (e) {
+          if (!editingTok) return;
+          panningImg = true;
+          ring.setPointerCapture(e.pointerId);
+          imgStart = { x: e.clientX - editingTok.imgX, y: e.clientY - editingTok.imgY };
+        });
+        ring.addEventListener("pointermove", function (e) {
+          if (!panningImg || !editingTok) return;
+          editingTok.imgX = Math.round(e.clientX - imgStart.x);
+          editingTok.imgY = Math.round(e.clientY - imgStart.y);
+          updateTokenPreview();
+        });
+        ring.addEventListener("pointerup", function () { panningImg = false; });
+
+        $("btn-tok-reset").onclick = function () {
+          if (!editingTok) return;
+          editingTok.imgZoom = 100;
+          editingTok.imgX = 0;
+          editingTok.imgY = 0;
+          $("rng-tok-zoom").value = 100;
+          $("lbl-tok-zoom").textContent = "100%";
+          updateTokenPreview();
+        };
+
+        $("btn-tok-img").onclick = function () {
+          pickImageFile(600, 0.85, function (res) {
+            if (!editingTok) return;
+            editingTok.img = res.dataUrl;
+            updateTokenPreview();
+          });
+        };
+
+        $("btn-tok-save").onclick = function () {
+          if (!editingTok) return;
+          fb.update(fb.ref(db, "vtt_rooms/" + session.roomCode + "/items/" + editingTok.id), {
+            name: $("in-tok-name").value.trim(),
+            img: editingTok.img,
+            imgZoom: editingTok.imgZoom,
+            imgX: editingTok.imgX,
+            imgY: editingTok.imgY
+          });
+          $("modal-bg").style.display = "none";
+        };
+
+        $("btn-art-modal-x").onclick = function () { $("art-modal-bg").style.display = "none"; };
+        $("btn-art-prop").onclick = function () {
+          if (!editingArt) return;
+          const w = Math.max(28, Number($("in-art-w").value) || editingArt.w);
+          const h = Math.max(28, Math.round(w * (editingArt.natH / Math.max(1, editingArt.natW))));
+          $("in-art-h").value = h;
+        };
+        $("btn-art-img").onclick = function () {
+          pickImageFile(1600, 0.85, function (res) {
+            if (!editingArt) return;
+            editingArt.img = res.dataUrl;
+            editingArt.natW = res.w;
+            editingArt.natH = res.h;
+            $("art-prev-img").src = res.dataUrl;
+            const curW = Math.max(28, Number($("in-art-w").value) || res.w);
+            $("in-art-h").value = Math.max(28, Math.round(curW * (res.h / Math.max(1, res.w))));
+          });
+        };
+        $("btn-art-save").onclick = function () {
+          if (!editingArt) return;
+          const patch = {
+            name: $("in-art-name").value.trim() || "Арт",
+            img: editingArt.img,
+            w: Math.max(28, Math.min(4000, Number($("in-art-w").value) || editingArt.w)),
+            h: Math.max(28, Math.min(4000, Number($("in-art-h").value) || editingArt.h))
+          };
+          if (session.role === "gm") {
+            patch.locked = $("chk-art-locked").checked;
+          }
+          fb.update(fb.ref(db, "vtt_rooms/" + session.roomCode + "/items/" + editingArt.id), patch);
+          $("art-modal-bg").style.display = "none";
+        };
+      }
+
+      // ВЕРХНИЙ БАБЛ-ХАМЕЛЕОН И ПЛАГИНЫ
+      function setBaseTool(t) {
+        baseTool = t;
+        $("viewport").classList.toggle("crosshair", t === "ruler");
+        if (activeSlot === "tools") renderChameleonBar();
+      }
+
+      function closeAllCards() {
+        document.querySelectorAll(".sub-card").forEach(function (c) { c.classList.remove("open"); });
+      }
+
+      function cleanupExtraCapsules() {
+        const col = $("h-capsules-col");
+        if (!col) return;
+        Array.from(col.children).forEach(function (el) {
+          if (el.id !== "chameleon-bar" && !el.classList.contains("sub-card")) {
+            el.remove();
+          }
+        });
+      }
+
+      function updatePluginsStatusList() {
+        const box = $("plugins-status-list");
+        if (!box) return;
+        const list = Object.values(plugins);
+        if (!list.length) {
+          box.textContent = "Внешние модули не подключены.";
+          return;
+        }
+        box.innerHTML = list.map(function (p) {
+          const err = pluginErrors[p.id];
+          if (err) {
+            return '<div style="color:#ff9c8e">' + escapeHtml(p.icon || "⚠️") + ' <b>' + escapeHtml(p.title || p.id) + '</b> — сбой</div>';
+          }
+          return '<div>' + escapeHtml(p.icon || "🧩") + ' <b>' + escapeHtml(p.title || p.id) + '</b></div>';
+        }).join("");
+      }
+
+      function renderChameleonBar() {
+        const bar = $("chameleon-bar");
+        cleanupExtraCapsules();
+
+        if (hCollapsed) {
+          bar.innerHTML = '<button type="button" class="cap-mini" id="btn-h-expand" title="Развернуть меню">></button>';
+          $("btn-h-expand").onclick = function () {
+            hCollapsed = false;
+            renderChameleonBar();
+            if (plugins[activeSlot]) {
+              safePluginCall(plugins[activeSlot], "onToggle", true);
+            }
+          };
+          return;
+        }
+
+        const slotColors = {
+          room: "var(--teal)",
+          tools: "var(--mustard)",
+          objects: "var(--coral)",
+          scenes: "var(--avocado)"
+        };
+
+        if (plugins[activeSlot]) {
+          const pl = plugins[activeSlot];
+          bar.style.borderColor = pl.accent || "var(--plum)";
+          bar.innerHTML = (pl.buttonsHtml || "") + '<button type="button" class="cap-mini" id="btn-h-collapse" title="Свернуть"><</button>';
+          $("btn-h-collapse").onclick = function () {
+            hCollapsed = true;
+            renderChameleonBar();
+          };
+          const cardEl = $("card-plugin-" + pl.id);
+          if (cardEl && pl.cardHtml) {
+            cardEl.innerHTML = pl.cardHtml;
+            bindSubCardClose(cardEl);
+          }
+          safePluginCall(pl, "onMount", { capsuleEl: bar, cardEl: cardEl });
+          return;
+        }
+
+        bar.style.borderColor = slotColors[activeSlot] || "var(--teal)";
+
+        if (activeSlot === "room") {
+          bar.innerHTML =
+            '<button type="button" class="cap-circle" data-open-card="card-room" title="Информация и участники">👥</button>' +
+            (session.role === "gm" ? '<button type="button" class="cap-circle" id="quick-copy-link" title="Скопировать ссылку приглашения">🔗</button>' : '') +
+            '<button type="button" class="cap-mini" id="btn-h-collapse"><</button>';
+          const qLink = $("quick-copy-link");
+          if (qLink) qLink.onclick = copyInviteLink;
+        } else if (activeSlot === "tools") {
+          bar.innerHTML =
+            '<button type="button" class="cap-circle ' + (baseTool === "select" ? "active" : "") + '" data-btool="select" title="Выбор и перемещение">👆</button>' +
+            '<button type="button" class="cap-circle ' + (baseTool === "ruler" ? "active" : "") + '" data-btool="ruler" title="Линейка">📏</button>' +
+            '<button type="button" class="cap-circle" id="quick-center" title="Центрировать камеру">⌖</button>' +
+            '<button type="button" class="cap-mini" id="btn-h-collapse"><</button>';
+          bar.querySelectorAll("[data-btool]").forEach(function (b) {
+            b.onclick = function () { setBaseTool(b.dataset.btool); };
+          });
+          $("quick-center").onclick = centerCamera;
+        } else if (activeSlot === "objects") {
+          bar.innerHTML =
+            '<button type="button" class="cap-circle" id="quick-tok" title="Добавить токен">🎭</button>' +
+            '<button type="button" class="cap-circle" id="quick-art" title="Добавить арт">🖼️</button>' +
+            '<button type="button" class="cap-circle" data-open-card="card-objects" title="Меню объектов">⚙️</button>' +
+            '<button type="button" class="cap-mini" id="btn-h-collapse"><</button>';
+          $("quick-tok").onclick = function () { spawnItem("tok", false); };
+          $("quick-art").onclick = function () { spawnItem("art", false); };
+        } else if (activeSlot === "scenes") {
+          bar.innerHTML =
+            (session.role === "gm" ? '<button type="button" class="cap-circle" id="quick-bg" title="Загрузить фон карты">🖼️</button>' : '') +
+            '<button type="button" class="cap-circle" data-open-card="card-scenes" title="Настройки сцены и сетки">⚙️</button>' +
+            '<button type="button" class="cap-mini" id="btn-h-collapse"><</button>';
+          const qBg = $("quick-bg");
+          if (qBg) qBg.onclick = uploadSceneBg;
+        }
+
+        bar.querySelectorAll("[data-open-card]").forEach(function (b) {
+          b.onclick = function () {
+            const c = $(b.dataset.openCard);
+            const wasOpen = c.classList.contains("open");
+            closeAllCards();
+            if (!wasOpen) c.classList.add("open");
+          };
+        });
+
+        const colBtn = $("btn-h-collapse");
+        if (colBtn) {
+          colBtn.onclick = function () {
+            hCollapsed = true;
+            renderChameleonBar();
+          };
+        }
+      }
+
+      function activateSlot(slotId, toggleCard) {
+        const prevSlot = activeSlot;
+        activeSlot = slotId;
+        hCollapsed = false;
+
+        document.querySelectorAll(".v-slot-btn").forEach(function (b) {
+          b.classList.toggle("active", b.dataset.slot === slotId);
+        });
+
+        if (activePluginId && activePluginId !== slotId && plugins[activePluginId]) {
+          const oldPl = plugins[activePluginId];
+          activePluginId = null;
+          activePluginTool = null;
+          safePluginCall(oldPl, "onToggle", false);
+        }
+
+        closeAllCards();
+        renderChameleonBar();
+
+        if (plugins[slotId]) {
+          activePluginId = slotId;
+          safePluginCall(plugins[slotId], "onToggle", true);
+        } else {
+          activePluginTool = null;
+          if (toggleCard && slotId !== "tools") {
+            const c = $("card-" + slotId);
+            if (c && prevSlot !== slotId) c.classList.add("open");
+          }
+        }
+      }
+
+      function bindSubCardClose(card) {
+        card.querySelectorAll(".sub-x").forEach(function (btn) {
+          btn.onclick = function () { card.classList.remove("open"); };
+        });
+      }
+
+      function spawnItem(kind, gmOnly, atPos) {
+        const sc = getActiveScene();
+        const maxSide = kind === "tok" ? 512 : 1600;
+        pickImageFile(maxSide, 0.85, function (res) {
+          const id = uid(kind + "_");
+          const vp = $("viewport").getBoundingClientRect();
+          const target = atPos || screenToStage(vp.left + vp.width / 2, vp.top + vp.height / 2);
+          let w = kind === "tok" ? (sc.grid || 60) : Math.min(600, res.w);
+          let h = kind === "tok" ? (sc.grid || 60) : Math.round(w * (res.h / Math.max(1, res.w)));
+          let x = Math.round(target.x - w / 2);
+          let y = Math.round(target.y - h / 2);
+          if (kind === "tok" && $("chk-snap").checked) {
+            const g = sc.grid || 60;
+            x = Math.round(x / g) * g;
+            y = Math.round(y / g) * g;
+          }
+          const item = {
+            id: id,
+            scene: sc.id,
+            kind: kind,
+            name: kind === "tok" ? "Герой" : "Арт",
+            img: res.dataUrl,
+            x: x,
+            y: y,
+            w: w,
+            h: h,
+            imgZoom: 100,
+            imgX: 0,
+            imgY: 0,
+            locked: false,
+            gmOnly: !!gmOnly,
+            gmProtected: session.role === "gm" && kind === "tok" && !!gmOnly
+          };
+          fb.set(fb.ref(db, "vtt_rooms/" + session.roomCode + "/items/" + id), item);
+          selectItemById(id);
+        });
+      }
+
+      function uploadSceneBg() {
+        if (session.role !== "gm") return;
+        const sc = getActiveScene();
+        pickImageFile(2400, 0.86, function (res) {
+          fb.update(fb.ref(db, "vtt_rooms/" + session.roomCode + "/scenes/" + sc.id), {
+            bg: res.dataUrl,
+            w: Math.max(600, res.w),
+            h: Math.max(600, res.h)
+          });
+          setTimeout(centerCamera, 80);
+        });
+      }
+
+      function copyInviteLink() {
+        const url = location.origin + location.pathname + "?join=" + encodeURIComponent(buildInvitePayload());
+        navigator.clipboard?.writeText(url);
+        alert("Ссылка приглашения скопирована!");
+      }
+
+      function setupMenuBindings() {
+        document.querySelectorAll(".sub-card").forEach(bindSubCardClose);
+
+        $("v-capsule").addEventListener("click", function (e) {
+          const btn = e.target.closest(".v-slot-btn");
+          if (btn && btn.dataset.slot) {
+            activateSlot(btn.dataset.slot, true);
+          }
+        });
+
+        $("btn-v-collapse").onclick = function () {
+          const vc = $("v-capsule");
+          const col = vc.classList.toggle("collapsed");
+          $("btn-v-collapse").textContent = col ? "v" : "^";
+          $("h-capsules-col").classList.toggle("hidden", col);
+          if (col) closeAllCards();
+        };
+
+        $("btn-copy-key").onclick = function () {
+          navigator.clipboard?.writeText(buildInvitePayload());
+          alert("Ключ авторизации комнаты скопирован!");
+        };
+        $("btn-copy-link").onclick = copyInviteLink;
+
+        $("btn-leave-room").onclick = function () { location.reload(); };
+        $("btn-delete-cur-room").onclick = async function () {
+          if (session.role !== "gm") return;
+          await fb.remove(fb.ref(db, "vtt_rooms/" + session.roomCode));
+          removeKnownRoom(session.roomCode);
+          location.reload();
+        };
+
+        $("btn-add-tok").onclick = function () { spawnItem("tok", false); };
+        $("btn-add-art").onclick = function () { spawnItem("art", false); };
+        $("btn-add-gmtok").onclick = function () { spawnItem("tok", true); };
+
+        $("sel-scene").onchange = function () {
+          const sid = $("sel-scene").value;
+          if (session.role === "gm") {
+            fb.update(fb.ref(db, "vtt_rooms/" + session.roomCode + "/meta"), { activeScene: sid });
+          } else {
+            roomState.meta.activeScene = sid;
+            syncAll();
+          }
+        };
+
+        $("btn-rename-scene").onclick = function () {
+          if (session.role !== "gm") return;
+          const sc = getActiveScene();
+          const nm = $("in-scene-rename").value.trim() || "Сцена";
+          fb.update(fb.ref(db, "vtt_rooms/" + session.roomCode + "/scenes/" + sc.id), { name: nm });
+        };
+
+        $("btn-new-scene").onclick = function () {
+          if (session.role !== "gm") return;
+          const sid = uid("sc_");
+          const count = Object.keys(roomState.scenes).length + 1;
+          fb.set(fb.ref(db, "vtt_rooms/" + session.roomCode + "/scenes/" + sid), {
+            id: sid, name: "Сцена #" + count, w: 2400, h: 1600, grid: 60, gridOp: 0.25, bg: ""
+          });
+          fb.update(fb.ref(db, "vtt_rooms/" + session.roomCode + "/meta"), { activeScene: sid });
+        };
+
+        $("btn-del-scene").onclick = function () {
+          if (session.role !== "gm") return;
+          const keys = Object.keys(roomState.scenes);
+          if (keys.length <= 1) return alert("Нельзя удалить единственную сцену.");
+          const cur = getActiveScene().id;
+          const next = keys.find(function (k) { return k !== cur; });
+          fb.update(fb.ref(db, "vtt_rooms/" + session.roomCode + "/meta"), { activeScene: next });
+          fb.remove(fb.ref(db, "vtt_rooms/" + session.roomCode + "/scenes/" + cur));
+        };
+
+        $("btn-upload-bg").onclick = uploadSceneBg;
+        $("btn-clear-bg").onclick = function () {
+          if (session.role !== "gm") return;
+          const sc = getActiveScene();
+          fb.update(fb.ref(db, "vtt_rooms/" + session.roomCode + "/scenes/" + sc.id), { bg: "" });
+        };
+
+        $("btn-apply-size").onclick = function () {
+          if (session.role !== "gm") return;
+          const sc = getActiveScene();
+          const w = Math.max(600, Math.min(6000, Number($("in-sc-w").value) || 2400));
+          const h = Math.max(600, Math.min(6000, Number($("in-sc-h").value) || 1600));
+          const bgColor = $("in-sc-bgcol").value || "#26231f";
+          fb.update(fb.ref(db, "vtt_rooms/" + session.roomCode + "/scenes/" + sc.id), { w: w, h: h, bgColor: bgColor });
+        };
+$("sel-grid-type").onchange = function () {
+  const sc = getActiveScene();
+  const v = $("sel-grid-type").value || "square";
+  sc.gridType = v;
+  drawGrid(sc);
+  if (session.role === "gm") {
+    fb.update(fb.ref(db, "vtt_rooms/" + session.roomCode + "/scenes/" + sc.id), { gridType: v });
+  }
+};
+
+        $("rng-grid-sz").oninput = function () {
+          const sc = getActiveScene();
+          const v = Number($("rng-grid-sz").value) || 60;
+          $("lbl-grid-sz").textContent = v + " px";
+          sc.grid = v;
+          drawGrid(sc);
+          if (session.role === "gm") {
+            fb.update(fb.ref(db, "vtt_rooms/" + session.roomCode + "/scenes/" + sc.id), { grid: v });
+          }
+        };
+
+        $("rng-grid-op").oninput = function () {
+          const sc = getActiveScene();
+          const v = (Number($("rng-grid-op").value) || 0) / 100;
+          $("lbl-grid-op").textContent = Math.round(v * 100) + "%";
+          sc.gridOp = v;
+          drawGrid(sc);
+          if (session.role === "gm") {
+            fb.update(fb.ref(db, "vtt_rooms/" + session.roomCode + "/scenes/" + sc.id), { gridOp: v });
+          }
+        };
+
+        $("btn-lock-all-arts").onclick = function () {
+          if (session.role !== "gm") return;
+          const sc = getActiveScene();
+          Object.values(roomState.items || {}).forEach(function (it) {
+            if (it && it.scene === sc.id && it.kind === "art") {
+              fb.update(fb.ref(db, "vtt_rooms/" + session.roomCode + "/items/" + it.id), { locked: true });
+            }
+          });
+        };
+
+        $("btn-clear-items").onclick = function () {
+          if (session.role !== "gm") return;
+          const sc = getActiveScene();
+          Object.values(roomState.items || {}).forEach(function (it) {
+            if (it && it.scene === sc.id) {
+              fb.remove(fb.ref(db, "vtt_rooms/" + session.roomCode + "/items/" + it.id));
+            }
+          });
+        };
+      }
+
+      // УНИВЕРСАЛЬНЫЙ API ЯДРА ДЛЯ ВНЕШНИХ МОДУЛЕЙ
+      function registerPluginImpl(def) {
+        if (!def || !def.id || plugins[def.id]) return;
+        plugins[def.id] = def;
+
+        const vc = $("v-capsule");
+        const colBtn = $("btn-v-collapse");
+        if (vc && colBtn) {
+          const btn = document.createElement("button");
+          btn.type = "button";
+          btn.className = "cap-circle v-slot-btn";
+          btn.dataset.slot = def.id;
+          btn.title = def.title || def.id;
+          btn.textContent = def.icon || "🧩";
+          vc.insertBefore(btn, colBtn);
+        }
+
+        const hCol = $("h-capsules-col") || $("top-right-col");
+        if (hCol) {
+          const card = document.createElement("div");
+          card.className = "sub-card";
+          card.id = "card-plugin-" + def.id;
+          card.innerHTML = def.cardHtml || "";
+          bindSubCardClose(card);
+          hCol.appendChild(card);
+        }
+
+        updatePluginsStatusList();
+
+        if (session.active) {
+          safePluginCall(def, "onData", roomState.plugins[def.id] || {});
+          safePluginCall(def, "onSync");
+        }
+      }
+
+      function createPluginLayer(id, zIndex) {
+        const container = $("plugin-layers");
+        if (!container) return null;
+        let el = document.getElementById(id);
+        if (!el) {
+          el = document.createElement("div");
+          el.id = id;
+          el.style.cssText = "position:absolute;inset:0;pointer-events:none;z-index:" + (zIndex || 5) + ";";
+          container.appendChild(el);
+        }
+        return el;
+      }
+
+      window.VTT_CORE = {
+        version: "2.3",
+        getUid: function () { return myUid; },
+        getMyUid: function () { return myUid; },
+        getNick: function () { return session.nick; },
+        getRole: function () { return session.role; },
+        isGm: function () { return session.role === "gm"; },
+        isSessionActive: function () { return session.active; },
+
+        getScene: function () { return getActiveScene(); },
+        getScenes: function () { return roomState.scenes; },
+        getCamera: function () { return { x: pan.x, y: pan.y, zoom: zoom }; },
+        setCamera: function (x, y, z) {
+          if (typeof x === "number") pan.x = x;
+          if (typeof y === "number") pan.y = y;
+          if (typeof z === "number") zoom = Math.max(0.15, Math.min(3.2, z));
+          applyCamera();
+        },
+        screenToStage: screenToStage,
+
+        getViewportEl: function () { return $("viewport"); },
+        getStageEl: function () { return $("stage"); },
+        getPluginLayersEl: function () { return $("plugin-layers"); },
+        getTopDockEl: function () { return $("h-capsules-col"); },
+        createLayer: createPluginLayer,
+        getItemCanvas: getOrCreateItemCanvas,
+
+        getItems: function () { return roomState.items; },
+        getUsers: function () { return roomState.users; },
+        getSelectedId: function () { return selectedId; },
+        selectItem: function (id) { selectItemById(id); },
+        spawnItem: function (itemObj) {
+          if (!db || !session.roomCode || !itemObj) return;
+          const sc = getActiveScene();
+          const id = itemObj.id || uid((itemObj.kind || "obj") + "_");
+          const full = Object.assign({
+            id: id,
+            scene: sc.id,
+            kind: "tok",
+            name: "Объект",
+            img: "",
+            x: 100,
+            y: 100,
+            w: sc.grid || 60,
+            h: sc.grid || 60,
+            imgZoom: 100,
+            imgX: 0,
+            imgY: 0,
+            locked: false,
+            gmOnly: false,
+            gmProtected: false
+          }, itemObj, { id: id });
+          return fb.set(fb.ref(db, "vtt_rooms/" + session.roomCode + "/items/" + id), full);
+        },
+        updateItem: function (id, patch) {
+          if (!db || !session.roomCode || !id) return;
+          return fb.update(fb.ref(db, "vtt_rooms/" + session.roomCode + "/items/" + id), patch);
+        },
+        deleteItem: function (id) {
+          if (!db || !session.roomCode || !id) return;
+          if (selectedId === id) selectedId = null;
+          return fb.remove(fb.ref(db, "vtt_rooms/" + session.roomCode + "/items/" + id));
+        },
+
+        setPluginTool: function (handlers) {
+          activePluginTool = handlers || null;
+        },
+        activateSlot: function (slotId, openCard) {
+          activateSlot(slotId, openCard);
+        },
+        on: onEvent,
+        emit: emitEvent,
+        setPluginPath: function (pluginId, subPath, value) {
+          if (!db || !session.roomCode || !pluginId) return;
+          const cleanSub = String(subPath || "").replace(/^\/+/, "");
+          const path = "vtt_rooms/" + session.roomCode + "/plugins/" + pluginId + (cleanSub ? "/" + cleanSub : "");
+          if (value === null) return fb.remove(fb.ref(db, path));
+          return fb.set(fb.ref(db, path), value);
+        },
+        updatePluginPath: function (pluginId, subPath, patch) {
+          if (!db || !session.roomCode || !pluginId || !patch) return;
+          const cleanSub = String(subPath || "").replace(/^\/+/, "");
+          const path = "vtt_rooms/" + session.roomCode + "/plugins/" + pluginId + (cleanSub ? "/" + cleanSub : "");
+          return fb.update(fb.ref(db, path), patch);
+        },
+        getPluginData: function (pluginId) {
+          return roomState.plugins[pluginId] || {};
+        },
+        registerPlugin: registerPluginImpl
+      };
+
+      if (Array.isArray(window.VTT_PLUGINS)) {
+        window.VTT_PLUGINS.forEach(registerPluginImpl);
+      }
+
+      document.addEventListener("DOMContentLoaded", function () {
+        setupAuth();
+        setupViewportEvents();
+        setupMenuBindings();
+        setupModalEvents();
+        updatePluginsStatusList();
+      });
+    })();
+  </script>
+
+  <!-- ПОДКЛЮЧЕНИЕ ВНЕШНИХ МОДУЛЕЙ -->
+<script src="vtt-draw.js"></script>
+<script src="vtt-tools.js"></script>
+<script src="vtt-dice.js"></script>
+<script src="vtt-notes.js"></script>
+<script src="vtt-tokens.js"></script>
+
+</body>
+</html>
