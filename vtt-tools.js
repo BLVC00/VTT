@@ -174,13 +174,14 @@
     ensureDrawer();
   }
 
-  function syncSizes(w, h) {
-    if (lastW === w && lastH === h) return;
-    lastW = w; lastH = h; fogDirty = true;
-    [cDark, cLight, cColor, cFog, cFogRaw, cFogWork].forEach((c) => {
-      if (c) { c.width = w; c.height = h; }
-    });
-  }
+function syncSizes(w, h) {
+  if (!w || !h) return;
+  if (cDark && cDark.width === w && cDark.height === h && lastW === w && lastH === h) return;
+  lastW = w; lastH = h; fogDirty = true;
+  [cDark, cLight, cColor, cFog, cFogRaw, cFogWork].forEach((c) => {
+    if (c) { c.width = w; c.height = h; }
+  });
+}
 
   // =========================================================================
   // 2. ПРАВАЯ ПАНЕЛЬ ДИСПЕТЧЕРА ОБЪЕКТОВ
@@ -369,12 +370,12 @@
     if (!rafId) rafId = requestAnimationFrame(renderAll);
   }
 
-  function renderAll(now) {
-    rafId = 0;
-    if (!core) return;
-    ensureLayers();
-    const sc = core.getScene();
-    if (!sc) return;
+function renderAll(now) {
+  rafId = 0;
+  if (!core || !core.isSessionActive()) return; // Ждём полной инициализации комнаты
+  ensureLayers();
+  const sc = core.getScene();
+  if (!sc || !sc.w || !sc.h) return;
 
     syncSizes(sc.w, sc.h);
     const isGm = core.isGm();
@@ -567,7 +568,25 @@
     ctx.restore();
   }
 
-  function renderFog(sc, isGm, segs, visions, items) {
+   function renderFog(sc, isGm, segs, visions, items) {
+    const hasOps = Object.values(S.fogOps || {}).some((o) => o && o.scene === sc.id);
+    const isDrawingFog = S.isDrawing && (S.tool === "fog_hide" || S.tool === "fog_reveal");
+
+    // Если туман выключен и нет нарисованных зон — полностью очищаем слой и выходим
+    if (!S.fogEnabled && !hasOps && !isDrawingFog) {
+      const fctx = cFog.getContext("2d");
+      fctx.clearRect(0, 0, sc.w, sc.h);
+      items.forEach((it) => {
+        const el = document.querySelector(`.vtt-item[data-id="${it.id}"]`);
+        if (el) {
+          el.style.opacity = it.gmOnly ? "0.62" : "1";
+          el.style.filter = "";
+          el.style.pointerEvents = "auto";
+        }
+      });
+      return;
+    }
+
     if (fogDirty) rebuildRawFog(sc);
 
     // 1. Копируем базовую геометрию тумана в рабочий буфер
@@ -576,7 +595,7 @@
     wctx.drawImage(cFogRaw, 0, 0);
 
     // 2. Накладываем текущий предпросмотр рисования/растягивания тумана
-    if (S.isDrawing && (S.tool === "fog_hide" || S.tool === "fog_reveal")) {
+    if (isDrawingFog) {
       rasterizeFogShape(wctx, {
         mode: S.tool === "fog_reveal" ? "reveal" : "hide",
         shape: S.fogShape,
